@@ -24,8 +24,8 @@ function renderFallback(t){
   const portalItems=mode==='menu'?[]:portalVisuals().map(v=>({...v,kind:'portal'}));
   function paintPortal(v){const d=v.at-local;if(d< -5||d>40)return;const k=11/(11+Math.max(-5,d)),x=center+v.x/(lanes*2.1)*road*k,ground=horizon+(h*.90-horizon)*k,scale=Math.min(w*.16,h*.15)*.52*k*v.open,rx=.88*scale,ry=1.19*scale,y=ground-1.15*scale;if(scale<.5)return;const fire=v.id==='phoenix',outer=fire?'#ff8b38':'#758cff',light=fire?'#ffe5a0':'#b9fcff';c.save();c.translate(x,y);const g=c.createRadialGradient(0,0,0,0,0,ry);g.addColorStop(0,fire?'#ffb74c70':'#818bff70');g.addColorStop(.7,fire?'#e6534070':'#3e2eac90');g.addColorStop(1,'#11132900');c.fillStyle=g;c.beginPath();c.ellipse(0,0,rx,ry,0,0,Math.PI*2);c.fill();c.shadowColor=outer;c.shadowBlur=scale*.26;c.strokeStyle=outer;c.lineWidth=Math.max(1,scale*.12);c.stroke();c.shadowBlur=scale*.12;c.strokeStyle=light;c.lineWidth=Math.max(1,scale*.045);for(let i=0;i<3;i++){c.beginPath();const a=sim*4+i*Math.PI*2/3;c.ellipse(0,0,rx*.91,ry*.91,0,a,a+1.6);c.stroke()}c.shadowBlur=0;for(let i=0;i<14;i++){const a=sim*5+i*Math.PI*2/14,r=1.05+.12*Math.sin(sim*7+i*2);ellipse(Math.cos(a)*rx*r,Math.sin(a)*ry*r,scale*.035,scale*.035,light)}c.restore()}
   for(const o of [...objects,...portalItems].sort((a,b)=>b.at-a.at)){if(o.kind==='portal'){paintPortal(o);continue}let d=o.at-local+1;if(d<0||d>145)continue;let [x,y,k]=project(laneX(o.l),d),s=laneW*k*.68;
-    if(o.kind==='heart'||o.kind==='power'){if(!o.collected)paintPickupIdle2D(c,o,project,pickupUnit,t)}else paintObstacle(c,o,x,y,s,z.type,t)}
-  if(mode==='menu')return;const opacity=runnerVisibility();if(opacity<.01){paintPickupEffects2D(c,project,pickupUnit);return}c.save();c.globalAlpha=opacity;
+    if(o.kind==='heart'||o.kind==='power'){if(!o.collected)paintPickupIdle2D(c,o,project,pickupUnit,t)}else {paintObstacle(c,o,x,y,s,z.type,t);obstacleMagic2D(c,o,x,y,s,o.at-local)}}
+  if(mode==='menu')return;const opacity=runnerVisibility()*ghostOpacity();if(opacity<.01){paintPickupEffects2D(c,project,pickupUnit);return}c.save();c.globalAlpha=opacity;
   const pose=runnerPose(sim,jump,slide), [x]=project(px,0), scale=Math.min(w*.16,h*.15)*.52, ground=h*.90;
   // Oblique projection makes the forward legs and reclined torso readable from behind.
   const screen=p=>[x+(p[0]+p[2]*.26)*scale,ground-(p[1]+p[2]*.36)*scale];
@@ -48,5 +48,6 @@ function renderFallback(t){
     for(let j=-1;j<2;j++)poly([[hx+j*scale*.12-scale*.05,hy],[hx+j*scale*.12,hy-scale*.13],[hx+j*scale*.12+scale*.05,hy]],'#f7d68e');ellipse(hx,hy+scale*.04,scale*.033,scale*.029,'#972b4d')
   }
   c.restore();
+  paintAbilities2D(c,pose,screen,project,pickupUnit);
   paintPickupEffects2D(c,project,pickupUnit);
 }
