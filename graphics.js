@@ -14,8 +14,8 @@ function artPoly(c,points,fill){c.fillStyle=fill;c.beginPath();points.forEach(([
 function artOval(c,x,y,rx,ry,fill){if(rx<=0||ry<=0)return;c.fillStyle=fill;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill()}
 let sceneryBackdrop=null,backdropKey='';
 function worldBackdrop(w,h,horizon,type){
- const key=[w,h,type].join(':');if(sceneryBackdrop&&backdropKey===key)return sceneryBackdrop;
- const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(w));cv.height=Math.max(1,Math.round(h));const c=cv.getContext('2d');if(!c)return null;
+ const quality=Math.min(1.5,window.devicePixelRatio||1),key=[w,h,type,quality].join(':');if(sceneryBackdrop&&backdropKey===key)return sceneryBackdrop;
+ const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(w*quality));cv.height=Math.max(1,Math.round(h*quality));const c=cv.getContext('2d');if(!c)return null;c.setTransform(quality,0,0,quality,0,0);
  const a=worldArt[type], rng=artRandom(963+type.length*37);
  c.fillStyle=artGradient(c,0,0,0,horizon*1.35,a.sky);c.fillRect(0,0,w,h);
  // Soft sun/moon and individually layered clouds, or cave/dimension light.
@@ -43,7 +43,7 @@ function worldBackdrop(w,h,horizon,type){
  sceneryBackdrop=cv;backdropKey=key;return cv;
 }
 const scenerySprites=new Map();
-function scenicSprite(type,variant){const key=type+variant;if(scenerySprites.has(key))return scenerySprites.get(key);const cv=document.createElement('canvas');cv.width=320;cv.height=432;const c=cv.getContext('2d');if(!c)return null;const a=worldArt[type],r=artRandom(48+variant*73+type.length*91),P=(ps,col)=>artPoly(c,ps,col),O=(x,y,rx,ry,col)=>artOval(c,x,y,rx,ry,col);
+function scenicSprite(type,variant){const key=type+variant;if(scenerySprites.has(key))return scenerySprites.get(key);const cv=document.createElement('canvas');cv.width=400;cv.height=540;const c=cv.getContext('2d');if(!c)return null;c.scale(1.25,1.25);const a=worldArt[type],r=artRandom(48+variant*73+type.length*91),P=(ps,col)=>artPoly(c,ps,col),O=(x,y,rx,ry,col)=>artOval(c,x,y,rx,ry,col);
  if(type==='meadow'||type==='forest'){
   P([[139,410],[146,230],[115,173],[128,159],[166,214],[188,145],[201,155],[177,248],[184,410],[164,421]],artGradient(c,132,0,186,0,['#332d23','#805a38','#4d3525']));P([[151,410],[155,222],[161,271],[161,410]],'#d6a86a44');
   for(let j=0;j<36;j++){let angle=r()*Math.PI*2,dist=Math.sqrt(r()),x=160+Math.cos(angle)*104*dist,y=186+Math.sin(angle)*105*dist,rx=26+r()*34,ry=rx*(.78+r()*.24);let g=c.createRadialGradient(x-rx*.35,y-ry*.4,2,x,y,rx*1.12);g.addColorStop(0,a.leaf[0]);g.addColorStop(.72,a.leaf[1]);g.addColorStop(1,a.leaf[2]);let pts=[];for(let k=0;k<12;k++){let q=k*Math.PI/6,rr=.84+r()*.24;pts.push([x+Math.cos(q)*rx*rr,y+Math.sin(q)*ry*rr])}P(pts,g)}
@@ -79,7 +79,7 @@ function paintObstacle(c,o,x,y,s,type,t){
   const h=.63;c.fillStyle=G(-.37,0,.37,0,wood);c.beginPath();c.moveTo(-.28,-h);c.bezierCurveTo(-.44,-.45,-.42,-.15,-.28,0);c.lineTo(.28,0);c.bezierCurveTo(.42,-.15,.44,-.45,.28,-h);c.closePath();c.fill();
   O(0,-h,.29,.09,'#c19562');O(0,-h,.24,.055,'#59422e');for(let i=-2;i<=2;i++){c.strokeStyle='#402e2070';c.lineWidth=.015;c.beginPath();c.moveTo(i*.09,-h+.02);c.quadraticCurveTo(i*.13,-.32,i*.09,0);c.stroke()}for(const yy of [-.49,-.13]){c.strokeStyle='#3c484a';c.lineWidth=.075;c.beginPath();c.ellipse(0,yy,.35,.075,0,0,Math.PI);c.stroke();c.strokeStyle='#d2c19a';c.lineWidth=.014;c.stroke()}
  }else if(/Kiste|Heuwagen|Kistenstapel/.test(name)){
-  let h=how==='side'?.55:.58;for(let row=0;row<(how==='side'?2:1);row++){const b=-row*h,w=.82-row*.12,l=-w/2;solid(l,b,w,h,.24,wood);for(let j=1;j<4;j++){c.strokeStyle='#392d255c';c.lineWidth=.018;c.beginPath();c.moveTo(l+j*w/4,b-h+.018);c.lineTo(l+j*w/4,b);c.stroke()}plank(l,b,w,.075);plank(l,b-h+.075,w,.075);plank(l,b,.065,h);plank(l+w-.065,b,.065,h);P([[l+.07,b-.07],[l+.14,b-.07],[l+w-.08,b-h+.07],[l+w-.15,b-h+.07]],'#bb905b');for(const xx of [l+.035,l+w-.035])for(const yy of [b-.035,b-h+.035])O(xx,yy,.013,.013,'#d7c5a5')}
+  let h=how==='side'?.55:.58;for(let row=0;row<(how==='side'?2:1);row++){const b=-row*h,w=.82-row*.12,l=-w/2;solid(l,b,w,h,.24,wood);for(let j=1;j<4;j++){c.strokeStyle='#392d255c';c.lineWidth=.018;c.beginPath();c.moveTo(l+j*w/4,b-h+.018);c.lineTo(l+j*w/4,b);c.stroke()}plank(l,b,w,.075);plank(l,b-h+.075,w,.075);plank(l,b,.065,h);plank(l+w-.065,b,.065,h);P([[l+.07,b-.07],[l+.14,b-.07],[l+w-.08,b-h+.07],[l+w-.15,b-h+.07]],'#bb905b');for(const xx of [l+.035,l+w-.035])for(const yy of [b-.035,b-h+.035])O(xx,yy,.018,.018,'#d7c5a5');}
  }else if(/Baumstamm|Wurzel|Ast|Balken/.test(name)){
   solid(-.48,0,.96,.39,.45,wood);O(-.39,-.20,.12,.18,'#c89b5c');for(let i=1;i<4;i++){c.strokeStyle='#624b36';c.lineWidth=.012;c.beginPath();c.ellipse(-.39,-.2,.03*i,.045*i,0,0,Math.PI*2);c.stroke()}for(let j=0;j<4;j++){c.strokeStyle='#ddaa6950';c.lineWidth=.014;c.beginPath();c.moveTo(-.24,-.31+j*.07);c.lineTo(.46,-.29+j*.07);c.stroke()}
  }else if(/Kristall|Magisch|Runen|Energie|Nebel|Feuer/.test(name)){
