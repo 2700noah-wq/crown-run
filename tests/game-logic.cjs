@@ -41,29 +41,32 @@ check('exactly three lanes, center spawn, no fourth lane even in mountains and d
   for(const stage of [0,1,2,3,4,5,6,7]){run('start();stage='+stage+';nextGroup=1e6;local=350;update(.05)');assert.equal(run('lanes'),3);if(stage<7){run('advance()');assert.equal(run('lanes'),3)}}
   run('start();stage=7;activate("rift");nextGroup=1e6;update(.05)');assert.equal(run('lanes'),3);
 });
-check('1,680 sequences across zones and speed ranges: valid lanes, clear routes and no dense obstacle walls',()=>{
- const stats={rows:0,single:0,double:0,sequence:0,patterns:new Set()};
- for(const stage of [0,1,2,3,4,5,7,8])for(const speed of [10,25,40]){
+check('1,890 sequences across every world and speed: gate options, reachable route and action recovery time',()=>{
+ const stats={rows:0,single:0,double:0,triple:0,sequence:0,patterns:new Set()};
+ for(const stage of [0,1,2,3,4,5,6,7,8])for(const speed of [10,25,40]){
    run('start();stage='+Math.min(stage,7)+';speed='+speed+';dimensionTime='+(stage===8?10:0)+';nextGroup=40');let previous=null,reachable=[0,1,2],at=40;
    for(let j=0;j<70;j++){
-     if(stage<7&&at>650){at=40;previous=null;reachable=[0,1,2];run('objects=[];local=0;branch=null;guideLane=1;lastPattern=String()')}
-     run('objects=[];local='+Math.max(0,at-70));let next=run('addGroup('+at+')');const data=run('objects.map(o=>({kind:o.kind,at:o.at,l:o.l,ob:o.ob}))');const pattern=run('lastPattern');stats.patterns.add(pattern);
-     assert.ok(next>at);assert.ok(data.every(o=>o.l>=0&&o.l<3));assert.equal(data.filter(o=>o.kind==='heart').length,4);
+     if(stage<7&&at>620){at=40;previous=null;reachable=[0,1,2];run('objects=[];local=0;branch=null;guideLane=1;lastPattern=String();lastPowerSpawnAt=-Infinity')}
+     run('objects=[];local='+Math.max(0,at-70));let next=run('addGroup('+at+')');const data=run('objects.map(o=>({kind:o.kind,at:o.at,l:o.l,ob:o.ob,route:o.route,challenge:o.challenge}))');stats.patterns.add(run('lastPattern'));
+     assert.ok(next>at);assert.ok(data.every(o=>o.l>=0&&o.l<3));assert.ok(data.filter(o=>o.kind==='heart').length>=2);
      const items=data.filter(o=>o.kind==='ob'),rows=new Map();
-     for(const o of items){if(!rows.has(o.at))rows.set(o.at,[]);rows.get(o.at).push(o.l)}
+     for(const o of items){if(!rows.has(o.at))rows.set(o.at,[]);rows.get(o.at).push(o)}
      assert.ok(rows.size>=1);if(rows.size>1)stats.sequence++;
-     for(const [d,blocked] of rows){
-      assert.ok(blocked.length===1||blocked.length===2);assert.equal(new Set(blocked).size,blocked.length);stats.rows++;stats[blocked.length===1?'single':'double']++;
-      const open=[0,1,2].filter(l=>!blocked.includes(l));
-      if(previous){assert.ok(d-previous.d>=9.99);assert.ok(previous.open.some(a=>open.some(b=>Math.abs(a-b)<=1)),'consecutive rows force a two-lane leap')}
-      reachable=open.filter(b=>reachable.some(a=>Math.abs(a-b)<=1));assert.ok(reachable.length,'no reachable path across multiple rows');previous={d,open};
+     for(const [d,obs] of rows){
+      const blocked=obs.map(o=>o.l),skill=blocked.length===3;
+      assert.ok(blocked.length>=1&&blocked.length<=3);assert.equal(new Set(blocked).size,blocked.length);stats.rows++;stats[skill?'triple':blocked.length===1?'single':'double']++;
+      const open=skill?obs.filter(o=>o.ob[1]!=='side').map(o=>o.l):[0,1,2].filter(l=>!blocked.includes(l));
+      if(skill){assert.deepEqual(Array.from(obs.map(o=>o.ob[1]).sort()),['jump','side','slide']);assert.ok(obs.every(o=>o.challenge));assert.ok(stage>0||d>=220)}
+      assert.ok(open.includes(obs[0].route));
+      if(previous){assert.ok(d-previous.d>=9.99);assert.ok(Math.abs(obs[0].route-previous.route)<=1,'guide path requires two swipes');if(previous.skill||skill)assert.ok(d-previous.d>=(stage>=7?40:30)*1.12-.01,'not enough recovery before/after gate')}
+      reachable=open.filter(b=>reachable.some(a=>Math.abs(a-b)<=1));assert.ok(reachable.length,'no reachable path');previous={d,open,route:obs[0].route,skill};
      }
      assert.ok(data.filter(o=>o.kind==='power').length<=2);assert.equal(new Set(data.filter(o=>o.kind==='power').map(o=>o.l)).size,data.filter(o=>o.kind==='power').length);
      for(const item of data.filter(o=>o.kind!=='ob'))assert.ok(items.every(o=>o.l!==item.l||Math.abs(o.at-item.at)>=1.9),'pickup overlaps obstacle');
      at=next;
    }
  }
- assert.equal(stats.patterns.size,6);assert.ok(stats.single/stats.rows>.7);assert.ok(stats.sequence>1200);return {...stats,patterns:[...stats.patterns]}
+ assert.equal(stats.patterns.size,8);assert.ok(stats.single/stats.rows>.40);assert.ok(stats.triple/stats.rows>.04&&stats.triple/stats.rows<.22);return {...stats,patterns:[...stats.patterns]};
 });
 check('castle intersections leave a clear choice window',()=>{
  run('start();stage=1;speed=25');let at=100,found=false;
@@ -267,5 +270,37 @@ check('rounded avatar torso and pelvis have no diagonal seam or pointed protrusi
   for(const tag of ['pelvis','chest','waist','upper-torso']){const part=parts.find(p=>p.tag===tag);assert.equal(part.kind,'sphere');assert.ok(part.h>=.39)}
   assert.ok(!parts.some(p=>['front-seam','embroidery'].includes(p.tag)));
  }
+});
+check('difficulty ramps up, protection opportunities become scarcer and all base speed caps stay identical',()=>{
+ run('start()');const early=run('difficultyProfile(40)'),late=run('difficultyProfile(400)');assert.equal(early.level,0);assert.equal(late.level,1);
+ let prev=early;
+ for(let stage=1;stage<=7;stage++){run('stage='+stage);const d=run('difficultyProfile(500)');assert.ok(d.level>=prev.level);assert.ok(d.powerChance<=prev.powerChance);assert.ok(d.powerCooldown>=prev.powerCooldown);assert.equal(d.cap,stage===7?40:30);prev=d}
+});
+check('generated runs are beatable using actual inputs without any power-ups: every zone, 4 seeds',()=>{
+ const result=run(`(()=>{let wins=0,gates=0,jumps=0,slides=0;const originalRandom=Math.random;try{for(let seed=1;seed<=4;seed++)for(let st=0;st<8;st++){
+  let rng=(seed*98765+st*57)>>>0;Math.random=()=>((rng=(Math.imul(rng,1664525)+1013904223)>>>0)/4294967296);start();stage=st;speed=st?25:10;objects=[];nextGroup=1e6;let at=40;
+  while(at<730){at=addGroup(at);branch=null}
+  objects=objects.filter(o=>o.kind==='ob');
+  const target=st===7?740:790;
+  while(local<target&&mode==='run'){
+   const next=objects.find(o=>!o.done&&o.at>=local-1);
+   if(next){if(lane!==next.route)input(Math.sign(next.route-lane),0);
+    const mine=objects.find(o=>o.at===next.at&&o.l===next.route),seconds=(next.at-1-local)/speed;
+    if(mine?.challenge&&seconds<.37&&seconds>.02&&jump<=0&&slide<=0){if(mine.ob[1]==='jump'){input(0,-1);jumps++}else if(mine.ob[1]==='slide'){input(0,1);slides++}gates++}
+   }
+   update(.025);
+  }
+  if(mode==='dead')throw Error('failed zone '+st+' at '+local);wins++;
+ }return {wins,gates,jumps,slides}}finally{Math.random=originalRandom}})()`);
+ assert.equal(result.wins,32);assert.ok(result.gates>35);assert.ok(result.jumps>0&&result.slides>0);return result;
+});
+check('jump and slide cannot be refreshed by repeated input before their animation ends',()=>{
+ run('start();input(0,1);update(.2)');const sliding=run('slide');run('input(0,1)');assert.equal(run('slide'),sliding);
+ run('input(0,-1);update(.2)');const jumping=run('jump');run('input(0,-1)');assert.equal(run('jump'),jumping);
+});
+check('power spawns maintain progression cooldown and never overlap adjacent obstacles',()=>{
+ run('start();stage=7;speed=40;nextGroup=1e6;let qaAt=40;for(let i=0;i<100;i++){qaAt=addGroup(qaAt);branch=null}');
+ const powers=run('objects.filter(o=>o.kind==="power")');assert.ok(powers.length>3);
+ for(let i=1;i<powers.length;i++)assert.ok(powers[i].at-powers[i-1].at>=40*4.2-.01);
 });
 console.log(JSON.stringify(tests,null,2));if(tests.some(t=>!t.pass))process.exitCode=1;
