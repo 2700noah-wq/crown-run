@@ -2,14 +2,14 @@ const fs=require('fs'), vm=require('vm'), assert=require('assert/strict');
 const source=fs.readFileSync(__dirname+'/../game.js','utf8');
 const node=()=>({classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},append(){},querySelector(){return node()},addEventListener(){},getContext(){return null},setPointerCapture(){}});
 const elements=new Map();const context=vm.createContext({location:new URL(process.env.CROWN_TEST_URL||'https://2700noah-wq.github.io/crown-run/'),document:{getElementById(id){if(!elements.has(id))elements.set(id,node());return elements.get(id)},querySelectorAll(){return []},createElement:node},window:{addEventListener(){}},localStorage:{getItem(){return null},setItem(){}},alert(){},performance:{now:()=>0},requestAnimationFrame(){},console});
-vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../abilities.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../rescue.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../quality.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../polish.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../avatar.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../dragos.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
+vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../abilities.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../rescue.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../quality.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../polish.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../avatar.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../dragos.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../journey.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
 function m(exp,actual){assert.ok(Math.abs(exp-actual)<0.02,`expected ${exp}, got ${actual}`)}
 check('start / menu / restart reset',()=>{run('start(); distance=100; die();');assert.equal(run('mode'),'dead');run('start()');assert.equal(run('mode'),'run');assert.equal(run('distance'),0);run('menu()');assert.equal(run('mode'),'menu')});
 check('10 -> 12 -> 14.4 m/s, no obstacle/boost',()=>{run('start(); nextGroup=100000; objects=[];');const a=run('speed');run('for(let i=0;i<140;i++)update(.05)');const b=run('speed');run('for(let i=0;i<140;i++)update(.05)');const c=run('speed');m(10,a);m(12,b);m(14.4,c);return [a,b,c]});
 check('normal zone speed braking from 740m to 25m/s',()=>{run('start(); stage=3;local=740;speed=30;nextGroup=1e6;objects=[];');const speeds=[];let last=run('speed');while(run('stage')===3){run('update(.05)');let s=run('speed');assert.ok(s<=last+.01);last=s;speeds.push(s)}m(25,last);return [speeds[0],speeds[Math.floor(speeds.length/2)],last]});
-check('cutscene does not brake before transition, continues at 25',()=>{run('start();stage=0;local=799;speed=30;nextGroup=1e6;objects=[];update(.05);');assert.equal(run('mode'),'scene');m(30,run('speed'));run('advance();resume()');assert.equal(run('stage'),1);m(25,run('speed'))});
-check('second king cutscene continues at 25 on entering desert',()=>{run('start();stage=6;local=799;speed=30;nextGroup=1e6;objects=[];update(.05);');assert.equal(run('mode'),'scene');run('advance();resume()');assert.equal(run('stage'),7);m(25,run('speed'))});
-check('desert cap 40 and no braking across 800m or dimension start/end',()=>{run('start();stage=7;local=799;speed=40;nextGroup=1e6;objects=[];update(.05);');assert.equal(run('stage'),7);m(40,run('speed'));run('activate("rift")');m(40,run('speed'));run('dimensionTime=.02;nextGroup=1e6;objects=[];update(.05);');assert.equal(run('mode'),'scene');m(40,run('speed'))});
+check('castle entry flows automatically at 25',()=>{run('start();stage=0;local=799;speed=30;nextGroup=1e6;objects=[];update(.05);');assert.equal(run('mode'),'run');assert.equal(run('stage'),1);m(25,run('speed'))});
+check('second king cutscene continues at 25 on entering desert',()=>{run('start();stage=6;local=799;speed=30;nextGroup=1e6;objects=[];update(.05);');assert.equal(run('mode'),'run');assert.equal(run('stage'),7);m(25,run('speed'))});
+check('desert cap 40 and no braking across 800m or dimension start/end',()=>{run('start();stage=7;local=799;speed=40;nextGroup=1e6;objects=[];update(.05);');assert.equal(run('stage'),7);m(40,run('speed'));run('activate("rift")');m(40,run('speed'));run('dimensionTime=.02;nextGroup=1e6;objects=[];update(.05);');assert.equal(run('mode'),'run');m(40,run('speed'))});
 check('one direct side movement changes lane by one, jump/slide/reset',()=>{run('start(); input(80,0)');assert.equal(run('lane'),2);run('input(0,-80)');assert.equal(run('jump'),.8);run('input(0,80)');assert.equal(run('slide'),.85);assert.equal(run('jump'),0)});
 check('project-subpath assets exist',()=>{const html=fs.readFileSync(__dirname+'/../index.html','utf8');for(const m of html.matchAll(/(?:src|href)="([^"]+)"/g))assert.ok(fs.existsSync(__dirname+'/../'+m[1]),m[1]);return 'relative index asset references exist'});
 check('slide uses joint pose and never shrinks the legs or torso',()=>{let standing=run('runnerPose(0,0,0)'),sliding=run('runnerPose(0,0,.42)');assert.ok(sliding.hip[1]<standing.hip[1]-.3);assert.ok(sliding.shoulder[2]<sliding.hip[2]-.45);for(const l of sliding.legs){assert.ok(l.ankle[2]>l.hip[2]+.60);m(.39,Math.hypot(...l.hip.map((v,i)=>v-l.knee[i])));m(.39,Math.hypot(...l.knee.map((v,i)=>v-l.ankle[i])))}m(.63,Math.hypot(...sliding.hip.map((v,i)=>v-sliding.shoulder[i])));m(.12,Math.min(...sliding.legs.map(l=>l.ankle[1])));return {hip:sliding.hip,shoulder:sliding.shoulder}});
@@ -140,7 +140,7 @@ check('environment effects correspond to existing protection rules',()=>{
  run('start();active={vines:10,frost:8,dragon:8}');
  assert.equal(run('obstacleFX({kind:"ob",l:1,ob:["Abgrund","side","gap"]},10)'),'vines');
  assert.equal(run('obstacleFX({kind:"ob",l:1,ob:["Fallender Fels","side"]},10)'),null);
- assert.equal(run('obstacleFX({kind:"ob",l:1,ob:["Kistenstapel","side"]},3)'),'dragon');
+ assert.equal(run('obstacleFX({kind:"ob",l:1,burn:{started:sim},ob:["Kistenstapel","side"]},3)'),'dragon');
  assert.equal(run('obstacleFX({kind:"ob",l:0,ob:["Kistenstapel","side"]},3)'),null);
 });
 check('all ability demos complete without changing rewards, branch or high score',()=>{
@@ -338,5 +338,26 @@ check('run stats record completed runs only; practice never changes persistent s
 check('swipe threshold and direction are unambiguous and outfit types are mutually exclusive',()=>{
  assert.equal(run('gestureDirection(2,2)'),null);assert.deepEqual(Array.from(run('gestureDirection(-28,3)')),[-1,0]);assert.deepEqual(Array.from(run('gestureDirection(3,-30)')),[0,-1]);
  assert.deepEqual(Array.from(run('toggleEquipment(["cape","armor"],"robe")')),['cape','robe']);assert.deepEqual(Array.from(run('toggleEquipment(["cape","robe"],"robe")')),['cape']);
+});
+check('1.1 Dragon ignites only solid hazards in actual lane; fire progresses without pause',()=>{
+ for(const v of [10,25,40]){
+ run('start();stage=7;speed='+v+';nextGroup=1e6;objects=[{kind:"ob",at:24,l:1,ob:["Kistenstapel","side"]},{kind:"ob",at:24,l:0,ob:["Kiste","jump"]},{kind:"ob",at:30,l:2,ob:["Abgrund","side","gap"]}];activate("dragon")');
+ let ignited=false,full=false,particles=false,finished=false,last=0;
+ for(let i=0;i<240;i++){run('update(.025)');assert.equal(run('mode'),'run');assert.ok(run('distance')>last);last=run('distance');if(run('objects.some(o=>o.burn)')){ignited=true;assert.ok(run('objects.filter(o=>o.burn).every(o=>o.l===1&&o.done)'));if(run('objects.some(o=>o.burn&&burnFrame(o).dissolve>.97)'))full=true;if(run('objects.some(o=>o.burn&&burnParticles(o).length>5)'))particles=true;}else if(ignited)finished=true}
+ assert.ok(ignited&&full&&particles&&finished);
+ }
+ run('start();nextGroup=1e6;objects=[{kind:"ob",at:12,l:1,ob:["Abgrund","side","gap"]}];activate("dragon");for(let i=0;i<70;i++)update(.025)');assert.equal(run('mode'),'dead');
+});
+check('1.1 all seven zone changes preserve distance and run mode, reveal story and finish veil',()=>{
+ for(let z=0;z<7;z++){
+ run('start();stage='+z+';local=788;distance=788;speed=25;nextGroup=1e6;objects=[];update(.025)');
+ assert.ok(run('journeyPreview().alpha')>0);while(run('stage')===z)run('update(.025)');
+ assert.equal(run('mode'),'run');assert.equal(run('stage'),z+1);assert.ok(run('local')>=0&&run('local')<1);assert.ok(run('distance')>=800);assert.ok(run('journeyArrival!==null'));assert.ok(run('$("zoneStory").textContent').length>0);
+ run('nextGroup=1e6;for(let i=0;i<180;i++)update(.025)');assert.equal(run('journeyArrival'),null);assert.equal(run('mode'),'run');
+ }
+});
+check('1.1 points preserve old records, speed removed from visible UI',()=>{
+ run('start();distance=123.8;refreshHud(true)');assert.equal(run('$("meters").textContent'),'123 Punkte');
+ const html=fs.readFileSync(__dirname+'/../index.html','utf8');assert.ok(html.includes('v1.1</small>'));assert.ok(!html.includes('id="speed"'));assert.ok(html.includes('0 Punkte'));
 });
 console.log(JSON.stringify(tests,null,2));if(tests.some(t=>!t.pass))process.exitCode=1;

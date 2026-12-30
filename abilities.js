@@ -4,13 +4,13 @@ const abilityDescriptions={
  book:'Schwebende Runenseiten und magische Portale',bolt:'Elektrische Blitze und eine schnelle Lichtspur',
  magnet:'Pulsierende Magnetwellen ziehen Herzen an',rose:'Alle Herzen werden zu Gold; goldene Blüten umgeben dich',
  time:'Eine rotierende Zeitspirale und ein magisches Zifferblatt',phoenix:'Verbrennen, Asche, Wiedergeburt mit Feuerflügeln',
- dragon:'Ein Feuerstrahl direkt aus dem Mund',frost:'Automatische Eisrampe über Sprunghindernisse',
+ dragon:'Feuerstrahl, glühende Hindernisse und fliegende Asche',frost:'Automatische Eisrampe über Sprunghindernisse',
  ghost:'Ein durchscheinender Körper mit Geisternachbildern',vines:'Wachsende Ranken und eine Brücke über Abgründe',
  rift:'Ein kosmischer Wirbel und Sterne in der Zufallsdimension'
 };
 const goldHeart='#ffd05a';
 const heartTint=()=>active.rose>0?goldHeart:heartColor;
-function abilityState(){return {...active,phoenix:active.phoenix>0||phoenixAfterglow>0||phoenixNow()?.wings>.12?1:0,bolt:boost>0?1:0,rift:dimensionTime>0?dimensionTime:0}}
+function abilityState(){return {...active,dragonReach:dragonReach(speed),phoenix:active.phoenix>0||phoenixAfterglow>0||phoenixNow()?.wings>.12?1:0,bolt:boost>0?1:0,rift:dimensionTime>0?dimensionTime:0}}
 function ghostOpacity(){return active.ghost>0?.48:1}
 function magnetPose(o,d,pose){
  if(o.kind!=='heart'||!(active.magnet>0)||d>13||d<0)return {x:laneX(o.l),y:pose.y};
@@ -53,11 +53,11 @@ function abilityFrame(s,t,pose){
  if(on('dragon')){
    // The runner faces +Z. This point is on the lower front face of the head,
    // not the torso or the ground; the same anchor follows jump and slide.
-   const mouth=[0,head[1]-.09,head[2]+.23];
+   const mouth=[0,head[1]-.09,head[2]+.23],reach=s.dragonReach||8.5;
    point(mouth,'#fff2a1',.14,.95,'flame');
-   line(mouth,[0,mouth[1]+.05,mouth[2]+2.1],'#ff9728',.22,.82);line(mouth,[0,mouth[1]+.05,mouth[2]+1.7],'#fff4ba',.095,.95);
-   for(let i=0;i<22;i++){let f=fract(t*2.8+i/22),a=i*2.399+t*7,r=f*(.15+.45*f),p=[mouth[0]+Math.cos(a)*r,mouth[1]+Math.sin(a)*r+.14*f,mouth[2]+f*5.2];point(p,f<.28?'#fff3a1':f<.68?'#ffb02e':'#f04c1c',.16+f*.27,(1-f*.78),'flame')}
-   for(let i=0;i<8;i++){let f=fract(t*1.9+i/8);point([Math.sin(i*3.1)*f*.84,mouth[1]+f*.7,mouth[2]+f*5.6],'#ffc04e',.055,1-f)}
+   line(mouth,[0,mouth[1]+.05,mouth[2]+3.2],'#ff9728',.22,.82);line(mouth,[0,mouth[1]+.05,mouth[2]+2.6],'#fff4ba',.095,.95);
+   for(let i=0;i<22;i++){let f=fract(t*2.8+i/22),a=i*2.399+t*7,r=f*(.15+.45*f),p=[mouth[0]+Math.cos(a)*r,mouth[1]+Math.sin(a)*r+.14*f,mouth[2]+f*reach];point(p,f<.28?'#fff3a1':f<.68?'#ffb02e':'#f04c1c',.16+f*.27,(1-f*.78),'flame')}
+   for(let i=0;i<8;i++){let f=fract(t*1.9+i/8);point([Math.sin(i*3.1)*f*.84,mouth[1]+f*.7,mouth[2]+f*(reach+.6)],'#ffc04e',.055,1-f)}
  }
  if(on('frost')){
    ring([0,.05,0],1.03,'#a8ecff',.8);
@@ -111,16 +111,16 @@ function paintAbilities2D(c,pose,screen,project,unit){
 function obstacleFX(o,d){
  if(o.kind!=='ob'||d>22||d< -3)return null;
  if(active.vines>0&&o.ob[2]==='gap')return 'vines';
- if(active.dragon>0&&o.ob[2]!=='gap'&&Math.abs(laneX(o.l)-px)<.95&&d<5.5)return 'dragon';
+ if(o.burn)return 'dragon';
  return null;
 }
 function obstacleMagic3D(o,x,z){
- const fx=obstacleFX(o,z-4);if(!fx)return;
+ if(o.burn){renderBurn3D(o,x,z);return}const fx=obstacleFX(o,z-4);if(!fx)return;
  if(fx==='vines'){const len=o.ob[1]==='side'?7:2.1;for(let i=0;i<12;i++){let zz=z-len/2+len*i/11;box(x,.10,zz,1.8,.13,.20,[.31,.53,.17]);for(let s of [-1,1])draw('fx-line',x+s*(.73+.08*Math.sin(i+sim*4)),.16,zz,.12,len/11+.13,.12,[.24,.64,.19],0,Math.PI/2)}}
  if(fx==='dragon'){for(let i=0;i<7;i++){let f=(sim*3+i/7)%1;modelOpacity=1-f;draw('fx-cloud',x+Math.sin(i*2.4)*.65,.3+f*1.5,z-.35,.25+f*.25,.45,.28,[1,.32+f*.33,.06])}modelOpacity=1}
 }
 function obstacleMagic2D(c,o,x,y,s,d){
- const fx=obstacleFX(o,d);if(!fx)return;c.save();
+ if(o.burn){paintBurn2D(c,o,x,y,s);return}const fx=obstacleFX(o,d);if(!fx)return;c.save();
  if(fx==='vines'){for(let i=0;i<6;i++){let yy=y-s*.04-i*s*.10;artOval(c,x,yy,s*.76,s*.075,'#497d2a');for(let side of [-1,1])artOval(c,x+side*s*.58,yy-s*.025,s*.15,s*.08,'#a5d569')}}
  if(fx==='dragon'){for(let i=0;i<7;i++){let f=(sim*3+i/7)%1;c.globalAlpha=1-f;let xx=x+Math.sin(i*2.4)*s*.65,yy=y-s*(.15+f*1.5),r=s*(.12+f*.15);artOval(c,xx,yy,r,r*1.7,i%2?'#ffb62e':'#f36122')}}
  c.restore();

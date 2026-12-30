@@ -14,7 +14,7 @@ function el(tag='div'){
 }
 const world=el('canvas');elements.set('world',world);
 const context=vm.createContext({document:{getElementById(id){if(!elements.has(id))elements.set(id,el());return elements.get(id)},querySelectorAll(){return []},createElement:el},window:{devicePixelRatio:1,addEventListener(){}},devicePixelRatio:1,localStorage:{getItem(){return null},setItem(){}},performance:{now:()=>0},requestAnimationFrame(){},location:new URL('https://raw.githack.com/2700noah-wq/crown-run/test/index.html'),console});
-for(const f of ['powerups.js','graphics.js','collectibles.js','abilities.js','rescue.js','quality.js','polish.js','visuals.js','avatar.js','dragos.js','game.js'])vm.runInContext(fs.readFileSync(root+'/'+f,'utf8'),context,{filename:f});
+for(const f of ['powerups.js','graphics.js','collectibles.js','abilities.js','rescue.js','quality.js','polish.js','journey.js','visuals.js','avatar.js','dragos.js','game.js'])vm.runInContext(fs.readFileSync(root+'/'+f,'utf8'),context,{filename:f});
 const run=code=>vm.runInContext(code,context);
 const grid=createCanvas(W*3,H*3),g=grid.getContext('2d');
 for(let zone=0;zone<9;zone++){
@@ -28,3 +28,12 @@ for(const id of ['cape','boots','crown','robe','armor','tunic']){
  const target=el('canvas');target.width=240;target.height=130;context.target=target;run('paintEquipmentPortrait(target,'+JSON.stringify(id)+')');assert.ok(target.image.toBuffer('image/png').length>3000);
 }
 console.log('Real Canvas: 9 zone renders, 6 equipment previews, 3 character render paths passed.');
+
+const fireGrid=createCanvas(W*4,H),fg=fireGrid.getContext('2d');
+for(let i=0;i<4;i++){
+ run('start();nextGroup=1e6;save.selected="dragos";speed=15;local=20;sim=2;activate("dragon");objects=[{kind:"ob",at:26,l:1,ob:["Kistenstapel","side"]}];igniteObstacle(objects[0]);sim+='+[.05,.20,.43,.83][i]+';local+='+[0,1.8,3.8,5.3][i]+';renderFallback(sim)');
+ assert.ok(world.image.toBuffer('image/png').length>3000);
+ fg.drawImage(world.image,i*W,0);
+}
+if(process.env.CROWN_FIRE_IMAGE)fs.writeFileSync(process.env.CROWN_FIRE_IMAGE,fireGrid.toBuffer('image/png'));
+console.log('Real Canvas: ignition, flames, collapse, smoke passed.');

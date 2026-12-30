@@ -163,3 +163,8 @@ html:has(#graphicsEditor[open]),body:has(#graphicsEditor[open]){touch-action:aut
 .equipment-portrait{display:block;width:100%;height:auto;max-height:150px;aspect-ratio:240/130;object-fit:contain;background:#14251e}
 .custom-portrait{display:block;width:100%;height:auto;object-fit:contain;background:#14251e}
 .purchase-medallion .equipment-portrait,.purchase-medallion .custom-portrait{height:100%;width:100%;border-radius:50%;object-fit:contain}
+/* v1.1: readable score and uninterrupted atmospheric transition. */
+#zoneVeil{position:absolute;inset:0;pointer-events:none;z-index:-1;opacity:0;background:radial-gradient(ellipse at 50% 43%,#c0d7d1,#6c8e8f 63%,#456b6e);mix-blend-mode:normal}
+#hud{isolation:isolate}#zoneVeil[data-theme="fire"]{background:radial-gradient(ellipse at 50% 43%,#ffe4a3,#dca05b 55%,#7b4430)}#zoneVeil[data-theme="rift"]{background:radial-gradient(ellipse at 50% 43%,#e0dcff,#8066bc 52%,#44345d)}
+#zoneStory{position:absolute;left:50%;top:19%;transform:translateX(-50%);max-width:90%;width:max-content;text-align:center;padding:11px 20px;opacity:0;background:linear-gradient(120deg,#172b25e8,#14221fea);border:1px solid #e8ca857b;border-radius:12px;color:#ffe4a5;font-size:clamp(12px,2.3vw,16px);font-weight:650;box-shadow:0 6px 24px #0006;pointer-events:none}
+#zoneStory:empty{display:none}.journey-meta{justify-content:flex-start}.hudtop strong{font-size:clamp(17px,4vw,24px)}

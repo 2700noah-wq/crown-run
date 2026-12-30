@@ -30,6 +30,12 @@ function worldBackdrop(w,h,horizon,type){
    pts.push([w*1.1,h]);artPoly(c,pts,a.hills[layer]);
    if(type==='mountain'&&layer<2)for(let j=2;j<pts.length-2;j++){let [x,y]=pts[j];if(y<pts[j-1][1]&&y<pts[j+1][1])artPoly(c,[[x,y],[x+(pts[j+1][0]-x)*.36,y+(pts[j+1][1]-y)*.36],[x-3,y+8],[x+(pts[j-1][0]-x)*.36,y+(pts[j-1][1]-y)*.36]],'#e4f1ef')}
  }
+ // Warm/cool layered distance haze and small distant flying silhouettes.
+ const mist=c.createLinearGradient(0,horizon*.60,0,horizon*1.12);
+ mist.addColorStop(0,'#ffffff00');mist.addColorStop(.64,a.accent+'2b');mist.addColorStop(1,'#ffffff00');c.fillStyle=mist;c.fillRect(0,horizon*.60,w,horizon*.52);
+ if(type==='meadow'||type==='forest'||type==='mountain'||type==='desert'){
+   for(let i=0;i<5;i++){const x=w*(.12+i*.055)+rng()*w*.035,y=horizon*(.26+rng()*.18),r=Math.max(2,w*.004);c.strokeStyle='#283c426e';c.lineWidth=Math.max(.65,w*.0008);c.beginPath();c.moveTo(x-r,y-r*.35);c.quadraticCurveTo(x-r*.42,y-r*.75,x,y);c.quadraticCurveTo(x+r*.42,y-r*.75,x+r,y-r*.35);c.stroke()}
+ }
  qualityBackdropDetails(c,w,h,horizon,type,rng);
  if(type==='meadow'||type==='castle'){
    // Distant kingdom silhouette, architectural towers and banners.
