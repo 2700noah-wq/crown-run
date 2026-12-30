@@ -14,7 +14,7 @@ const dimension=[['Schwebender Würfel','side'],['Sternenbrücke','jump','gap'],
 const zones=[{name:'Wiese',type:'meadow',pool:[...common,...meadow],sky:[.57,.76,.88],ground:[.25,.44,.19]}, {name:'Schloss',type:'castle',pool:[...common,...castle],sky:[.25,.23,.27],ground:[.42,.39,.33]}, {name:'Gebirge',type:'mountain',pool:[...rocky,...mountain],sky:[.57,.68,.78],ground:[.43,.46,.48]}, {name:'Höhle',type:'cave',pool:[...rocky,...cave],sky:[.09,.12,.17],ground:[.22,.25,.29]}, {name:'Wald',type:'forest',pool:forest,sky:[.34,.55,.44],ground:[.18,.32,.16]}, {name:'Wiese',type:'meadow',pool:[...common,...meadow],sky:[.65,.78,.85],ground:[.25,.44,.19]}, {name:'Schloss',type:'castle',pool:[...common,...castle],sky:[.28,.22,.25],ground:[.42,.39,.33]}, {name:'Wüste',type:'desert',pool:desert,sky:[.86,.68,.45],ground:[.66,.47,.23]}];
 const powers=[
  ['book','Zauberbuch','✦',15,abilityDurations.book],['bolt','Blitz','ϟ',10,0],['magnet','Herzmagnet','◈',12,abilityDurations.magnet],['rose','Goldene Rose','❀',10,abilityDurations.rose],['time','Sanduhr der Zeit','⌛',9,abilityDurations.time],['phoenix','Phönixfeder','✶',5,abilityDurations.phoenix],['dragon','Drachenatem','♨',14,abilityDurations.dragon],['frost','Frostkristall','❄',8,abilityDurations.frost],['ghost','Geistermantel','◇',9,abilityDurations.ghost],['vines','Dornenranke','❧',8,abilityDurations.vines],['rift','Dimensionsriss','◉',0,abilityDurations.rift]];
-const chars=[['princess','Prinzessin',0,'starter',0],['prince','Prinz',0,'starter',64],['witch','Hexenmagier',1800,'mages',0],['court','Hofmagier',2000,'mages',64],['custom','Eigener Charakter',3000,null,0]];
+const chars=[['princess','Prinzessin',0,'starter',0],['prince','Prinz',0,'starter',64],['witch','Hexenmagier',1800,'mages',0],['court','Hofmagier',2000,'mages',64],['custom','Eigener Charakter',3000,null,0],['dragos','Dragos',2500,null,0]];
 const clothing=[['tunic','Leinentunika',150],['robe','Magierrobe',350],['armor','Reiserüstung',500],['cape','Königlicher Umhang',250],['crown','Goldene Krone',300],['boots','Lederstiefel',120]];
 const defaults={hearts:0,best:0,owned:['princess','prince'],selected:'princess',skins:{},clothes:[],equip:[],custom:{sex:'Weiblich',skin:'#e0bd9e',hair:'#50301d',style:'Lang',beard:'Kein',body:'Durchtrainiert',muscle:50,chest:50,hip:50,seat:50}};
 // Preview-only shop: the published GitHub Pages site always uses its real balance.
@@ -23,17 +23,17 @@ const unlimitedHearts=isPreviewLocation(typeof location==='undefined'?null:locat
 const canAfford=cost=>unlimitedHearts||save.hearts>=cost;
 let save;try{save={...defaults,...JSON.parse(localStorage.getItem('crown-run-v1')||'{}')}}catch{save={...defaults}};save.custom={...defaults.custom,...save.custom};function persist(){localStorage.setItem('crown-run-v1',JSON.stringify(save));$('wallet').textContent='♥ '+(unlimitedHearts?'∞':save.hearts)}
 function buy(id,cost,list,title='',visual=''){if(list.includes(id)||!canAfford(cost))return false;if(!unlimitedHearts)save.hearts-=cost;list.push(id);persist();drawMenu();if(title)celebratePurchase(title,visual);return true}
-function celebratePurchase(title,visual){sound('power');const notice=$('purchaseNotice');notice.classList.remove('purchase-show');notice.innerHTML='<div class="purchase-medallion">'+visual+'</div><div class="purchase-text"><strong>Freigeschaltet</strong><span></span></div><div class="purchase-rays" aria-hidden="true"></div>';notice.querySelector('.purchase-text span').textContent=title;void notice.offsetWidth;notice.classList.add('purchase-show');notice.onanimationend=e=>{if(e.target===notice)notice.classList.remove('purchase-show')}}
+function celebratePurchase(title,visual){sound('power');const notice=$('purchaseNotice');notice.classList.remove('purchase-show');notice.innerHTML='<div class="purchase-medallion">'+visual+'</div><div class="purchase-text"><strong>Freigeschaltet</strong><span></span></div><div class="purchase-rays" aria-hidden="true"></div>';notice.querySelector('.purchase-text span').textContent=title;void notice.offsetWidth;notice.classList.add('purchase-show');paintDragosPortraits();notice.onanimationend=e=>{if(e.target===notice)notice.classList.remove('purchase-show')}}
 let page='home',shopTab='Charaktere',invTab='Charaktere';
 function showPage(p){sound('click');page=p;document.querySelectorAll('.page').forEach(e=>e.classList.toggle('hidden',e.id!==p));document.querySelectorAll('nav button').forEach(e=>e.classList.toggle('active',e.dataset.page===p));drawMenu()}
 document.querySelectorAll('nav button').forEach(e=>e.onclick=()=>showPage(e.dataset.page));
 function tile(container,title,desc,visual,button,action,disabled=false,extra=null){const e=document.createElement('div');e.className='item';e.innerHTML=visual+'<h3>'+title+'</h3><small>'+desc+'</small><button '+(disabled?'disabled':'')+'>'+button+'</button>';e.querySelector('button').onclick=action;if(extra){const b=document.createElement('button');b.textContent=extra[0];b.className='custom-edit-button';b.onclick=extra[1];e.append(b)}container.append(e)}
 function tabs(el,active,fn){el.innerHTML='';for(const s of ['Charaktere','Power-up-Skins','Kleidung & Accessoires']){let b=document.createElement('button');b.textContent=s;b.classList.toggle('active',s===active);b.onclick=()=>fn(s);el.append(b)}}
 function drawMenu(){persist();for(const isShop of [true,false]){let tab=isShop?shopTab:invTab,el=$(isShop?'shopItems':'invItems');el.innerHTML='';tabs($(isShop?'shopTabs':'invTabs'),tab,s=>{if(isShop)shopTab=s;else invTab=s;drawMenu()});
-if(tab==='Charaktere')for(const [id,n,c,img,x] of chars){let owned=save.owned.includes(id);if(!isShop&&!owned)continue;let visual=img?'<div class="portrait" style="background-image:url(assets/'+img+'.webp);background-size:auto 100%;background-position:'+x+'% center"></div>':'<div class="token">♙</div>';tile(el,n,c?c+' Herzen':'Kostenlos',visual,isShop&&!owned?'Kaufen':save.selected===id?'Ausgewählt':'Auswählen',()=>{if(!owned)buy(id,c,save.owned,n,visual);else{save.selected=id;persist();drawMenu()}},!owned&&!canAfford(c),!isShop&&id==='custom'&&owned?['Anpassen',openCharacterEditor]:null)}
+if(tab==='Charaktere')for(const [id,n,c,img,x] of chars){let owned=save.owned.includes(id);if(!isShop&&!owned)continue;let visual=id==='dragos'?'<canvas class="dragos-portrait portrait" width="300" height="185" aria-label="Dragos, Feuerdrache"></canvas>':img?'<div class="portrait" style="background-image:url(assets/'+img+'.webp);background-size:auto 100%;background-position:'+x+'% center"></div>':'<div class="token">♙</div>';tile(el,n,c?c+' Herzen':'Kostenlos',visual,isShop&&!owned?'Kaufen':save.selected===id?'Ausgewählt':'Auswählen',()=>{if(!owned)buy(id,c,save.owned,n,visual);else{save.selected=id;persist();drawMenu()}},!owned&&!canAfford(c),!isShop&&id==='custom'&&owned?['Anpassen',openCharacterEditor]:null)}
 if(tab==='Power-up-Skins')for(const [id,n,icon] of powers){for(const variant of ['Gold','Kristall']){let key=id+variant,owned=save.owned.includes(key);if(!isShop&&!owned)continue;tile(el,n+' · '+variant,'350 Herzen · kosmetisch','<div class="token power-token">'+(powerIconMarkup(id,variant)||icon)+'</div>',!owned?'Kaufen':save.skins[id]===variant?'Aktiv':'Ausrüsten',()=>{if(!owned)buy(key,350,save.owned,n+' · '+variant,'<div class="token power-token">'+(powerIconMarkup(id,variant)||icon)+'</div>');else{save.skins[id]=variant;persist();drawMenu()}},!owned&&!canAfford(350))}}
 if(tab==='Kleidung & Accessoires')for(const [id,n,c] of clothing){let owned=save.clothes.includes(id);if(!isShop&&!owned)continue;tile(el,n,c+' Herzen','<div class="token">♜</div>',!owned?'Kaufen':save.equip.includes(id)?'Ablegen':'Anlegen',()=>{if(!owned)buy(id,c,save.clothes,n,'<div class="token">♜</div>');else{save.equip=save.equip.includes(id)?save.equip.filter(x=>x!==id):[...save.equip,id];persist();drawMenu()}},!owned&&!canAfford(c))}
-}}
+}paintDragosPortraits()}
 function openCharacterEditor(){
  if(!save.owned.includes('custom'))return;
  const dialog=$('characterEditor'),fields=$('characterFields'),preview=$('characterPreview'),angle=$('characterAngle');
@@ -252,7 +252,7 @@ for(let j=0;j<16;j++){let a=j*Math.PI/8,b=(j+1)*Math.PI/8,lo=t=>[Math.cos(t)*.5,
 for(let j=0;j<16;j++)for(let k=0;k<10;k++){let a=j*Math.PI/8,b=(j+1)*Math.PI/8,p=k*Math.PI/10,q=(k+1)*Math.PI/10;let point=(t,u)=>[.5*Math.sin(u)*Math.cos(t),.5*Math.cos(u),.5*Math.sin(u)*Math.sin(t)];for(const v of [point(a,p),point(b,p),point(b,q),point(a,p),point(b,q),point(a,q)])sphere.push(...v,...v.map(x=>x*2))}
 let ring=[],core=[];for(let i=0;i<56;i++){const a=i*Math.PI/28,b=(i+1)*Math.PI/28,pt=(t,r)=>[Math.cos(t)*r,Math.sin(t)*r,0];quad(ring,pt(a,.84),pt(b,.84),pt(b,1),pt(a,1),[0,0,-1]);tri(core,[0,0,0],pt(a,.84),pt(b,.84),[0,0,-1])}
 let cone=[];for(let i=0;i<12;i++){const a=i*Math.PI/6,b=(i+1)*Math.PI/6,u=[.5*Math.cos(a),-.5,.5*Math.sin(a)],v=[.5*Math.cos(b),-.5,.5*Math.sin(b)],n=[Math.cos((a+b)/2)*.89,.45,Math.sin((a+b)/2)*.89];tri(cone,u,v,[0,.5,0],n)}
-mesh={cone:create(cone),cube:create(cube),cyl:create(cyl),sphere:create(sphere),'portal-ring':create(ring),'portal-core':create(core),...buildPowerMeshes(create),...buildHeartMeshes(create),...buildIceRampMeshes(create),...qualityGeometry(create),'pickup-spark':create(cone),'fx-line':create(cyl),'fx-cloud':create(sphere),'fx-ice':create(cone),'fx-page':create(cube)};
+mesh={'dragon-wing':create([]),cone:create(cone),cube:create(cube),cyl:create(cyl),sphere:create(sphere),'portal-ring':create(ring),'portal-core':create(core),...buildPowerMeshes(create),...buildHeartMeshes(create),...buildIceRampMeshes(create),...qualityGeometry(create),'pickup-spark':create(cone),'fx-line':create(cyl),'fx-cloud':create(sphere),'fx-ice':create(cone),'fx-page':create(cube)};
 skyProgram=gl.createProgram();gl.attachShader(skyProgram,compile(gl.VERTEX_SHADER,`attribute vec2 p;varying vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,1.,1.);}`));gl.attachShader(skyProgram,compile(gl.FRAGMENT_SHADER,`precision mediump float;varying vec2 uv;uniform vec3 horizon,top,light;uniform float aspect,time,night;
 float h(vec2 p){return fract(sin(dot(mod(p,vec2(251.)),vec2(113.1,49.7)))*4358.5);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -331,10 +331,22 @@ function player(t){
   const rod=(a,b,width,depth,col,type='cyl')=>{a=world(a);b=world(b);const d=b.map((v,i)=>v-a[i]),len=Math.hypot(...d);if(len<.001)return;const rot=Math.atan2(d[0],d[2]),pitch=Math.atan2(Math.hypot(d[0],d[2]),d[1]);draw(type,...a.map((v,i)=>(v+b[i])/2),width,len+.04,depth,col,rot,pitch)};
   qualityShadow(px,.04+currentRampHeight(),4,1.45*(1+.2*pose.air),1.25,.64*(1-.38*pose.air));
   if(pose.sliding>.25){for(let i=0;i<7;i++){const f=(sim*5+i/7)%1;ball(px+Math.sin(i*2.7)*(.22+f*.42),.08+f*.12,3.8-f*1.6,.12+f*.21,.055+f*.09,.15+f*.16,[.69,.55,.37])}}
+  if(id==='dragos'){
+    for(const part of dragosParts(sim,pose)){
+      if(part.kind==='panel'){
+        const points=part.points.map(p=>{const q=world(p);return [q[0]-px,q[1],q[2]-4]});
+        const data=dragosTriangleVertices(points),m=mesh['dragon-wing'];gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);m.n=data.length/6;
+        draw('dragon-wing',px,0,4,1,1,1,part.color);
+      }else if(part.kind==='rod')rod(part.a,part.b,part.w,part.d,part.color);
+      else ball(...world(part.center),part.w,part.h,part.d,part.color,yaw,part.pitch||0);
+    }
+    if(invul>0)for(let i=0;i<8;i++)ball(px+Math.cos(sim*2+i*.785)*.75,pose.height+.8,4+Math.sin(sim*2+i*.785)*.75,.10,.10,.10,[.48,.63,1]);
+    return;
+  }
   if(id==='custom'){
     for(const part of customAvatarParts(pose,save.custom,save.equip)){
       if(part.kind==='rod')rod(part.a,part.b,part.w,part.d,part.color);
-      else {const torso=['pelvis','chest','shoulders','buckle'].includes(part.tag);ball(...world(part.center),part.w,part.h,part.d,part.color,yaw,torso?pose.tilt:0)}
+      else {const torso=['pelvis','chest','shoulders','buckle','waist','upper-torso'].includes(part.tag);ball(...world(part.center),part.w,part.h,part.d,part.color,yaw,torso?pose.tilt:0)}
     }
     if(invul>0)for(let i=0;i<8;i++)ball(px+Math.cos(sim*2+i*.785)*.75,pose.hip[1]+Math.sin(sim+i)*.2,4+Math.sin(sim*2+i*.785)*.75,.10,.10,.10,[.48,.63,1]);
     return;
