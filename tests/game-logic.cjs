@@ -2,7 +2,7 @@ const fs=require('fs'), vm=require('vm'), assert=require('assert/strict');
 const source=fs.readFileSync(__dirname+'/../game.js','utf8');
 const node=()=>({classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},append(){},querySelector(){return node()},addEventListener(){},getContext(){return null},setPointerCapture(){}});
 const elements=new Map();const context=vm.createContext({document:{getElementById(id){if(!elements.has(id))elements.set(id,node());return elements.get(id)},querySelectorAll(){return []},createElement:node},window:{addEventListener(){}},localStorage:{getItem(){return null},setItem(){}},alert(){},performance:{now:()=>0},requestAnimationFrame(){},console});
-vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../abilities.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../rescue.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
+vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../abilities.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../rescue.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../quality.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
 function m(exp,actual){assert.ok(Math.abs(exp-actual)<0.02,`expected ${exp}, got ${actual}`)}
 check('start / menu / restart reset',()=>{run('start(); distance=100; die();');assert.equal(run('mode'),'dead');run('start()');assert.equal(run('mode'),'run');assert.equal(run('distance'),0);run('menu()');assert.equal(run('mode'),'menu')});
 check('10 -> 12 -> 14.4 m/s, no obstacle/boost',()=>{run('start(); nextGroup=100000; objects=[];');const a=run('speed');run('for(let i=0;i<140;i++)update(.05)');const b=run('speed');run('for(let i=0;i<140;i++)update(.05)');const c=run('speed');m(10,a);m(12,b);m(14.4,c);return [a,b,c]});
@@ -196,5 +196,18 @@ check('ice ramp remains until landing if frost expires, unused ramp cancels on l
  assert.equal(run('active.frost'),undefined);assert.ok(run('iceRamp.entered'));run('input(1,0)');assert.equal(run('lane'),1);run('while(iceRamp)update(.025)');assert.equal(run('mode'),'run');assert.equal(run('currentRampHeight()'),0);run('input(1,0)');assert.equal(run('lane'),2);
  run('start();nextGroup=1e6;activate("frost");objects=[{kind:"ob",at:20,l:1,ob:["Holzkiste","jump"]}];update(.025)');assert.ok(run('iceRamp&&!iceRamp.entered'));run('input(1,0);update(.025)');
  assert.equal(run('iceRamp'),null);
+});
+check('v0.9.2 quality meshes are finite, nonempty, use distinct shapes and valid normals',()=>{
+ const m=run('qualityGeometry(v=>{if(v.length%18||v.length===0||!v.every(Number.isFinite))throw Error("bad mesh");for(let i=3;i<v.length;i+=6){let n=Math.hypot(v[i],v[i+1],v[i+2]);if(Math.abs(n-1)>.02)throw Error("bad normal "+n)}return {length:v.length,shape:JSON.stringify(v.slice(0,60))}})');
+ assert.ok(Object.keys(m).length>=14);assert.ok(new Set(Object.values(m).map(v=>v.shape)).size>=12);
+});
+check('quality theme matches each existing zone, stable scenery seeds and bounded render pixels',()=>{
+ assert.deepEqual(Array.from(run('Object.keys(qualityThemes).sort()')),Array.from(run('Object.keys(worldArt).sort()')));
+ assert.deepEqual(run('qualitySection(131,1)'),run('qualitySection(131,1)'));assert.notDeepEqual(run('qualitySection(131,1)'),run('qualitySection(132,1)'));
+ for(const [w,h,dpr] of [[360,800,3],[1080,2400,3],[1920,1080,1],[1440,900,2]]){const q=run('qualityDpr('+w+','+h+','+dpr+')');assert.ok(q<=1.8&&q<=dpr);assert.ok(w*h*q*q<=2350001)}
+});
+check('quality upgrade retains exact v0.9.1 durations, lanes and rescue rules',()=>{
+ assert.deepEqual(JSON.parse(run('JSON.stringify(abilityDurations)')),{book:3.5,magnet:5,rose:5,time:3.5,phoenix:6,dragon:4,frost:4,ghost:3.5,vines:4,rift:5});
+ assert.equal(run('boltDistance'),100);assert.equal(run('lanes'),3);assert.equal(run('rebirthLength'),1.85);
 });
 console.log(JSON.stringify(tests,null,2));if(tests.some(t=>!t.pass))process.exitCode=1;
