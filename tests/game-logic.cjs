@@ -2,7 +2,7 @@ const fs=require('fs'), vm=require('vm'), assert=require('assert/strict');
 const source=fs.readFileSync(__dirname+'/../game.js','utf8');
 const node=()=>({classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},append(){},querySelector(){return node()},addEventListener(){},getContext(){return null},setPointerCapture(){}});
 const elements=new Map();const context=vm.createContext({location:new URL(process.env.CROWN_TEST_URL||'https://2700noah-wq.github.io/crown-run/'),document:{getElementById(id){if(!elements.has(id))elements.set(id,node());return elements.get(id)},querySelectorAll(){return []},createElement:node},window:{addEventListener(){}},localStorage:{getItem(){return null},setItem(){}},alert(){},performance:{now:()=>0},requestAnimationFrame(){},console});
-vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../abilities.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../rescue.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../quality.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
+vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../abilities.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../rescue.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../quality.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../avatar.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
 function m(exp,actual){assert.ok(Math.abs(exp-actual)<0.02,`expected ${exp}, got ${actual}`)}
 check('start / menu / restart reset',()=>{run('start(); distance=100; die();');assert.equal(run('mode'),'dead');run('start()');assert.equal(run('mode'),'run');assert.equal(run('distance'),0);run('menu()');assert.equal(run('mode'),'menu')});
 check('10 -> 12 -> 14.4 m/s, no obstacle/boost',()=>{run('start(); nextGroup=100000; objects=[];');const a=run('speed');run('for(let i=0;i<140;i++)update(.05)');const b=run('speed');run('for(let i=0;i<140;i++)update(.05)');const c=run('speed');m(10,a);m(12,b);m(14.4,c);return [a,b,c]});
@@ -220,5 +220,28 @@ check('unlimited hearts are scoped to Crown Run raw.githack previews; actual wal
  assert.equal(elements.get('wallet').textContent,test?'♥ ∞':'♥ 0');
  run('save.hearts=400;buy("bookKristall",350,save.owned);buy("bookKristall",350,save.owned)');
  assert.equal(run('save.hearts'),test?400:50);assert.equal(run('save.owned.filter(x=>x==="bookKristall").length'),1);
+});
+check('custom body settings alter independent geometry dimensions at slider extremes',()=>{
+ const profile=(v)=>run('customBodyProfile('+JSON.stringify(v)+')');
+ const base=profile({muscle:0,chest:0,hip:0,seat:0});
+ for(const [slider,keys] of [['muscle',['shoulder','upperArm','forearm','thigh','calf']],['chest',['chestWidth','chestDepth']],['hip',['pelvis']],['seat',['seatDepth']]]){
+  const next=profile({muscle:0,chest:0,hip:0,seat:0,[slider]:100});for(const key of keys)assert.ok(next[key]>base[key],key);
+ }
+});
+check('shared custom geometry responds in preview and animated gameplay poses',()=>{
+ for(const pose of ['customPreviewPose()','runnerPose(0,0,0)','runnerPose(.7,.4,0)','runnerPose(.7,0,.42)']){
+  const low=run('customAvatarParts('+pose+',{muscle:0,chest:0,hip:0,seat:0})'),high=run('customAvatarParts('+pose+',{muscle:100,chest:100,hip:100,seat:100})');
+  for(const [tag,k] of [['chest','d'],['pelvis','w'],['pelvis','d'],['upper-arm','w'],['thigh','w']])assert.ok(high.find(p=>p.tag===tag)[k]>low.find(p=>p.tag===tag)[k],tag);
+  for(const tag of ['thigh','calf','upper-arm','forearm']){const length=p=>Math.hypot(...p.a.map((v,i)=>v-p.b[i]));m(length(low.find(p=>p.tag===tag)),length(high.find(p=>p.tag===tag)))}
+  for(const p of high){assert.ok(p.w>0&&p.d>0);assert.ok((p.center||p.a.concat(p.b)).every(Number.isFinite))}
+ }
+});
+check('purchase celebration only on successful new purchases',()=>{
+ run('save.hearts=500;save.clothes=[];buy("qa-item",100,save.clothes,"QA Unlock","<b>QA</b>")');
+ assert.ok(elements.get('purchaseNotice').innerHTML.includes('Freigeschaltet'));
+ const prev=elements.get('purchaseNotice').innerHTML;
+ assert.equal(run('buy("qa-item",100,save.clothes,"Duplicate")'),false);
+ assert.equal(elements.get('purchaseNotice').innerHTML,prev);
+ assert.equal(run('save.clothes.filter(x=>x==="qa-item").length'),1);
 });
 console.log(JSON.stringify(tests,null,2));if(tests.some(t=>!t.pass))process.exitCode=1;
