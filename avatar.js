@@ -21,19 +21,15 @@ function customAvatarParts(pose,settings={},equip=[]){
   rod('thigh',a,b,p.thigh,p.thigh*.95,pants);orb('knee',b,p.calf,.22,p.calf,pants);rod('calf',b,c,p.calf,p.calf*.96,pants);
   rod('boot',c,mix(c,b,.35),.24,.24,leather);orb('boot-foot',shift(c,0,0,.11),.26,.19,.40,leather);rod('boot-trim',mix(c,b,.30),mix(c,b,.40),.26,.25,gold);
  }
- orb('pelvis',body(-.015,-(p.seatDepth-.33)*.27),p.pelvis,.32,p.seatDepth,pants);
- const lower=body(.14),middle=body(.32),upper=body(.49,(p.chestDepth-.31)*.27);
- rod('waist',body(.08),middle,p.waist,.35,cloth);
- orb('chest',upper,p.chestWidth,.37,p.chestDepth,cloth);
- rod('upper-torso',middle,body(.55),p.shoulder*.88,.34,cloth);
- orb('shoulders',body(.55),p.shoulder,.23,.36,cloth);
+ orb('pelvis',body(-.045,-(p.seatDepth-.33)*.37),p.pelvis,.40,p.seatDepth,pants);
+ const upper=body(.405,(p.chestDepth-.31)*.25);
+ orb('waist',body(.205),p.waist,.42,.37,cloth);
+ orb('upper-torso',body(.36),p.shoulder*.87,.53,.38,cloth);
+ orb('chest',upper,p.chestWidth,.40,p.chestDepth,cloth);
+ orb('shoulders',body(.53),p.shoulder,.25,.37,cloth);
  // Single fitted garment silhouette, with trim following the outer surface.
  const belt=body(.10);rod('belt',body(.065),body(.13),p.waist*1.11,Math.max(.39,p.seatDepth*.78),leather);
  orb('buckle',body(.10,.22),.15,.095,.065,gold);
- for(const side of [-1,1]){
-  rod('embroidery',body(.17,-.195,side*p.waist*.30),body(.49,-.205,side*p.shoulder*.29),.024,.025,gold);
-  rod('front-seam',body(.18,.19,side*p.waist*.31),body(.49,p.chestDepth*.65,side*p.chestWidth*.30),.022,.025,gold);
- }
  for(const arm of pose.arms){const side=Math.sign(arm.root[0]),dx=side*(p.shoulder*.54-.34),a=shift(arm.root,dx),b=shift(arm.elbow,dx),c=shift(arm.hand,dx);
   orb('pauldron',a,p.upperArm*1.15,.22,p.upperArm*1.02,light);rod('upper-arm',a,b,p.upperArm,p.upperArm*.94,cloth);
   orb('elbow',b,p.forearm*1.12,.18,p.forearm*1.09,dark);rod('forearm',b,c,p.forearm,p.forearm*.92,skin);
@@ -60,9 +56,9 @@ function customPreviewPose(){
 function paintCustomAvatar(c,parts,x,ground,scale,angle,tint=v=>v,incline=0){
  const cs=Math.cos(angle),sn=Math.sin(angle),screen=p=>[x+(p[0]*cs+p[2]*sn)*scale,ground-(p[1]+(-p[0]*sn+p[2]*cs)*incline)*scale],depth=p=>-p[0]*sn+p[2]*cs;
  const shade=(col,k)=>tint('#'+col.map(v=>Math.max(0,Math.min(255,Math.round(v*k*255))).toString(16).padStart(2,'0')).join(''));
- const center=o=>o.kind==='rod'?o.a.map((v,i)=>(v+o.b[i])/2):o.center;
+ const center=o=>o.kind==='panel'?o.points[0].map((_,i)=>o.points.reduce((v,p)=>v+p[i],0)/o.points.length):o.kind==='rod'?o.a.map((v,i)=>(v+o.b[i])/2):o.center;
  const sorted=parts.map((o,i)=>({o,i,z:depth(center(o))})).sort((a,b)=>a.z-b.z||a.i-b.i);
- c.save();for(const {o} of sorted){const width=Math.hypot(o.w*cs,o.d*sn)*scale;
+ c.save();for(const {o} of sorted){if(o.kind==='panel'){c.beginPath();o.points.forEach((p,i)=>{const a=screen(p);i?c.lineTo(...a):c.moveTo(...a)});c.closePath();c.fillStyle=shade(o.color,1.02);c.fill();c.strokeStyle=shade(o.color,.67);c.lineWidth=Math.max(.6,scale*.012);c.stroke();continue}const width=Math.hypot(o.w*cs,o.d*sn)*scale;
   if(o.kind==='rod'){const a=screen(o.a),b=screen(o.b);c.beginPath();c.moveTo(...a);c.lineTo(...b);c.lineCap='round';c.lineWidth=Math.max(.5,width);c.strokeStyle=shade(o.color,.63);c.stroke();c.lineWidth=Math.max(.4,width*.79);c.strokeStyle=shade(o.color,1.04);c.stroke()}
   else{const [cx,cy]=screen(o.center),rx=Math.max(.25,width/2),ry=Math.max(.25,o.h*scale/2);const g=c.createRadialGradient(cx-rx*.32,cy-ry*.37,0,cx,cy,Math.max(rx,ry));g.addColorStop(0,shade(o.color,1.23));g.addColorStop(.63,shade(o.color,1));g.addColorStop(1,shade(o.color,.62));c.fillStyle=g;c.beginPath();c.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);c.fill()}
  }c.restore();
