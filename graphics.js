@@ -71,6 +71,13 @@ function paintObstacle(c,o,x,y,s,type,t){
  function solid(x,y,w,h,depth,pal){P([[x,y-h],[x+depth*.52,y-h-depth*.42],[x+w+depth*.52,y-h-depth*.42],[x+w,y-h]],pal[0]);P([[x+w,y-h],[x+w+depth*.52,y-h-depth*.42],[x+w+depth*.52,y-depth*.42],[x+w,y]],pal[2]);c.fillStyle=G(x,y-h,x+w,y,pal);c.fillRect(x,y-h,w,h)}
  function plank(x,y,w,h){solid(x,y,w,h,.14,wood);c.strokeStyle='#e2b7806a';c.lineWidth=.014;c.beginPath();c.moveTo(x+.04,y-h+.035);c.lineTo(x+w-.04,y-h+.035);c.stroke()}
  function crystal(cx,b,h,w,pal){P([[cx-w,b],[cx-w,b-h*.72],[cx,b-h],[cx+w,b-h*.72],[cx+w,b]],pal[1]);P([[cx-w,b-h*.72],[cx,b-h],[cx,b-h*.63],[cx-w,b]],pal[0]);P([[cx,b-h],[cx+w,b-h*.72],[cx+w,b],[cx,b]],pal[2])}
+ if(o.challenge){
+  const col=how==='jump'?'#54c8c0':how==='slide'?'#e7b450':'#c94d4c',pal=['#667879','#35494d','#202d32'];
+  if(how==='jump'){solid(-.48,0,.96,.40,.19,pal);solid(-.49,-.34,.98,.08,.19,[col,col,'#297b7a'])}
+  else if(how==='slide'){for(const sx of [-.48,.37])solid(sx,0,.11,.88,.15,pal);solid(-.49,-.69,.98,.21,.18,[col,col,'#986c32'])}
+  else{solid(-.48,0,.96,1.15,.22,pal);solid(-.49,-1.08,.98,.08,.22,[col,col,'#713536'])}
+  const yy=how==='jump'?-.21:how==='slide'?-.79:-.62;c.strokeStyle=how==='slide'?'#fff1c1':col;c.lineWidth=.055;c.beginPath();if(how==='side'){c.moveTo(-.15,yy-.15);c.lineTo(.15,yy+.15);c.moveTo(.15,yy-.15);c.lineTo(-.15,yy+.15)}else{const sign=how==='jump'?1:-1;c.moveTo(-.15,yy+.09*sign);c.lineTo(0,yy-.09*sign);c.lineTo(.15,yy+.09*sign)}c.stroke();c.restore();return;
+ }
  if(how==='slide'){
   const magical=/Magisch|Nebel|Energie|Feuer|Ranken|Spinnennetz/.test(name);
   if(magical){for(const sx of [-.46,.46])solid(sx-.055,0,.11,.84,.12,material);const col=/Feuer/.test(name)?'#ffae50':/Ranken|Spinnennetz/.test(name)?'#a9d77b':'#9bc7ff';c.shadowColor=col;c.shadowBlur=8;c.strokeStyle=col;c.lineWidth=.07;c.beginPath();c.moveTo(-.45,-.78);for(let i=0;i<10;i++)c.lineTo(-.45+i*.1,-.78+Math.sin(i*1.6+t*4)*.045);c.stroke();c.shadowBlur=0}
