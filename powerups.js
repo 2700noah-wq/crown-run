@@ -96,7 +96,7 @@ function powerColor(id,color,variant){return typeof color==='number'?(powerVaria
 function powerRGB(hex){return [parseInt(hex.slice(1,3),16)/255,parseInt(hex.slice(3,5),16)/255,parseInt(hex.slice(5,7),16)/255]}
 function renderPowerIcon(ctx,id,x,y,size,variant='',pulse=0){
   const art=powerArt[id];if(!art)return;ctx.save();ctx.translate(x,y);ctx.scale(size/2.2,-size/2.2);
-  const glow=powerColor(id,0,variant);ctx.shadowColor=glow;ctx.shadowBlur=Math.max(2,size*.10);ctx.globalAlpha=.95+.05*Math.sin(pulse);ctx.lineJoin='round';
+  const glow=powerColor(id,0,variant);ctx.shadowColor=glow;ctx.shadowBlur=Math.max(2,size*.10);ctx.globalAlpha*=.95+.05*Math.sin(pulse);ctx.lineJoin='round';
   art.shapes.forEach((s,i)=>{ctx.beginPath();s.points.forEach(([u,v],j)=>j?ctx.lineTo(u,v):ctx.moveTo(u,v));ctx.closePath();ctx.fillStyle=powerColor(id,s.color,variant);ctx.fill();ctx.shadowBlur=0;if(i===0){ctx.strokeStyle='#18202a';ctx.lineWidth=.035;ctx.stroke()}});
   ctx.restore();
 }
@@ -124,4 +124,4 @@ function powerGeometry(shape,index){
 }
 const powerMaterialGroups=Object.fromEntries(Object.entries(powerArt).map(([id,art])=>[id,[...new Set(art.shapes.map(s=>s.color))].map((color,index)=>({color,key:'power-'+id+'-'+index}))]));
 function buildPowerMeshes(create){const result={};for(const [id,art] of Object.entries(powerArt))for(const group of powerMaterialGroups[id]){const vertices=[];art.shapes.forEach((s,i)=>{if(s.color===group.color)vertices.push(...powerGeometry(s,i))});result[group.key]=create(vertices)}return result}
-function renderPower3D(id,x,y,z,t,variant=''){if(!powerArt[id])return;const yaw=Math.sin(t*1.7)*.34,scale=.65;for(const group of powerMaterialGroups[id])draw(group.key,x,y,z,scale,scale,scale,powerRGB(powerColor(id,group.color,variant)),yaw)}
+function renderPower3D(id,x,y,z,t,variant='',size=1){if(!powerArt[id])return;const yaw=Math.sin(t*1.7)*.34,scale=.65*size;for(const group of powerMaterialGroups[id])draw(group.key,x,y,z,scale,scale,scale,powerRGB(powerColor(id,group.color,variant)),yaw)}
