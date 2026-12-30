@@ -31,3 +31,31 @@ body::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;b
 
 .rescue-demos{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.rescue-demos button{background:#30483d;border:1px solid #cbb27466}.rescue-demos button:first-child{background:#583622;border-color:#e59c55}.rescue-demos button:last-child{background:#244a61;border-color:#8ad3ed}.phoenix-status{color:#ffe0a6;border-color:#ffae61!important}
 #durationList{columns:2;list-style-position:inside;color:#ded6bc;padding-left:0;font-size:13px;line-height:1.75}@media(max-width:480px){#durationList{columns:1}.rescue-demos button{width:100%}}
+
+/* v0.9.3: feedback dialog in the existing royal gold and forest palette. */
+.home-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.report-button{min-height:54px;background:#1a2c25;border:1px solid #c9a66a88;color:#ead6a7;padding:15px 20px}
+.report-button:hover{background:#324638}
+#feedbackDialog{position:fixed;inset:0;margin:auto;padding:0;width:min(490px,calc(100% - 28px));max-height:calc(100dvh - 28px);overflow:auto;border:1px solid #c6a260;border-radius:18px;background:linear-gradient(145deg,#283b30,#15251e);color:#f4eee0;box-shadow:0 24px 80px #06120dcc;touch-action:pan-y;scrollbar-color:#b9a37277 transparent}
+#feedbackDialog::backdrop{background:#07120cd9;backdrop-filter:blur(5px)}
+.feedback-panel{padding:24px}
+.feedback-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.feedback-heading h2{margin:0;font-size:30px}
+.feedback-close{font-size:26px;line-height:1;background:transparent;border:1px solid #bca07566;width:44px;height:44px;padding:0}
+.feedback-panel>p{margin:8px 0 20px;font-size:14px}
+#feedbackForm{display:grid;gap:8px}
+#feedbackForm label{font-size:13px;font-weight:650;color:#f1d59d}
+#feedbackForm input:not([hidden]),#feedbackForm select,#feedbackForm textarea{width:100%;font:inherit;font-size:16px;color:#f4eee0;background:#111f19;border:1px solid #7e8f74;border-radius:9px;padding:12px;outline-offset:3px;touch-action:auto}
+#feedbackForm input::placeholder,#feedbackForm textarea::placeholder{color:#a7b3a5}
+#feedbackForm textarea{min-height:110px;max-height:40vh;resize:vertical}
+#feedbackForm select,#feedbackForm input:not([hidden]){min-height:46px}
+.feedback-count{font-size:11px;text-align:right;color:#b9c3b4;margin-top:-3px}
+.feedback-privacy{font-size:12px;margin:6px 0;color:#b9c3b4}
+.feedback-status{margin:0;font-size:13px;line-height:1.45;color:#e5d5ad;overflow-wrap:anywhere}
+.feedback-status:empty{display:none}
+.feedback-status[data-state="error"]{color:#ffc5c5}
+.feedback-status[data-state="success"]{color:#b4edaf}
+.feedback-send{justify-content:center;width:100%;margin-bottom:5px}
+#feedbackForm :focus-visible,.feedback-close:focus-visible,.report-button:focus-visible{outline:2px solid #ffe4a0;outline-offset:3px}
+html:has(#feedbackDialog[open]),body:has(#feedbackDialog[open]){touch-action:auto}
+@media(max-width:650px){#home{align-content:safe center}.home-actions{gap:9px}.home-actions button{flex:1;min-width:0;padding:13px 10px;font-size:14px}.feedback-panel{padding:19px}.feedback-heading h2{font-size:27px}}
