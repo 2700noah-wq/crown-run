@@ -28,3 +28,6 @@ body::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;b
 .ability-demo-button{display:flex;align-items:center;text-align:left;gap:8px;background:#1a2c25;border:1px solid #e6c28344;padding:8px 10px;min-height:74px}
 .ability-demo-button img{width:53px;height:53px;flex-shrink:0}.ability-demo-button span{display:flex;flex-direction:column;gap:3px}.ability-demo-button small{font-weight:400;font-size:11px;line-height:1.35;color:#c5cfc4}
 .runheart.golden{color:#ffe49a;border-color:#ffc65a;background:#45330cdd;box-shadow:0 0 15px #e8ad5466}
+
+.rescue-demos{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.rescue-demos button{background:#30483d;border:1px solid #cbb27466}.rescue-demos button:first-child{background:#583622;border-color:#e59c55}.rescue-demos button:last-child{background:#244a61;border-color:#8ad3ed}.phoenix-status{color:#ffe0a6;border-color:#ffae61!important}
+#durationList{columns:2;list-style-position:inside;color:#ded6bc;padding-left:0;font-size:13px;line-height:1.75}@media(max-width:480px){#durationList{columns:1}.rescue-demos button{width:100%}}
