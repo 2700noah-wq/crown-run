@@ -37,6 +37,10 @@ function renderFallback(t){
   const oval=(p,rx,ry,col)=>ellipse(...screen(p),scale*rx,scale*ry,col);
   const shadowY=ground-currentRampHeight()*scale,sg=c.createRadialGradient(x,shadowY,1,x,shadowY,scale*.65);sg.addColorStop(0,'#13201885');sg.addColorStop(1,'#13201800');ellipse(x,shadowY,scale*(.65-.15*pose.air),scale*.17,sg);
   if(pose.sliding>.25){for(let i=0;i<8;i++){const f=(sim*5+i/8)%1;c.globalAlpha=opacity*(1-f)*.45;ellipse(x+Math.sin(i*2.7)*scale*(.3+f*.4)-f*scale*.14,ground+f*scale*.30,scale*(.10+f*.18),scale*(.04+f*.06),'#dfc39b')}c.globalAlpha=opacity}
+  if(id==='dragos'){
+    paintCustomAvatar(c,dragosParts(sim,pose),x,ground,scale,Math.PI-.26,phoenixTintHex,.30);
+    c.restore();paintAbilities2D(c,pose,screen,project,pickupUnit);paintPickupEffects2D(c,project,pickupUnit);return;
+  }
   if(id==='custom'){
     paintCustomAvatar(c,customAvatarParts(pose,save.custom,save.equip),x,ground,scale,Math.PI-.26,phoenixTintHex,.30);
     c.restore();paintAbilities2D(c,pose,screen,project,pickupUnit);paintPickupEffects2D(c,project,pickupUnit);return;
