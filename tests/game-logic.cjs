@@ -2,7 +2,7 @@ const fs=require('fs'), vm=require('vm'), assert=require('assert/strict');
 const source=fs.readFileSync(__dirname+'/../game.js','utf8');
 const node=()=>({classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},append(){},querySelector(){return node()},addEventListener(){},getContext(){return null},setPointerCapture(){}});
 const elements=new Map();const context=vm.createContext({document:{getElementById(id){if(!elements.has(id))elements.set(id,node());return elements.get(id)},querySelectorAll(){return []},createElement:node},window:{addEventListener(){}},localStorage:{getItem(){return null},setItem(){}},alert(){},performance:{now:()=>0},requestAnimationFrame(){},console});
-vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
+vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../abilities.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
 function m(exp,actual){assert.ok(Math.abs(exp-actual)<0.02,`expected ${exp}, got ${actual}`)}
 check('start / menu / restart reset',()=>{run('start(); distance=100; die();');assert.equal(run('mode'),'dead');run('start()');assert.equal(run('mode'),'run');assert.equal(run('distance'),0);run('menu()');assert.equal(run('mode'),'menu')});
 check('10 -> 12 -> 14.4 m/s, no obstacle/boost',()=>{run('start(); nextGroup=100000; objects=[];');const a=run('speed');run('for(let i=0;i<140;i++)update(.05)');const b=run('speed');run('for(let i=0;i<140;i++)update(.05)');const c=run('speed');m(10,a);m(12,b);m(14.4,c);return [a,b,c]});
@@ -105,5 +105,46 @@ check('pickup demo is nonpersistent and can be replayed',()=>{
 check('same row selects first physical contact regardless of array order',()=>{
  run('start();nextGroup=1e6;stage=7;speed=40;local=9;distance=9;lane=2;px=0;objects=[{kind:"power",at:10,l:2,id:"frost"},{kind:"power",at:10,l:1,id:"book"}];update(.05)');
  assert.ok(run('active.book>0'));assert.equal(run('active.frost'),undefined);assert.equal(run('pickupEffects.length'),1);
+});
+check('all eleven abilities generate distinct, finite, time-varying render commands for each pose',()=>{
+ const ids=run('powers.map(p=>p[0])');assert.deepEqual(Array.from(run('Object.keys(abilityDescriptions)')),Array.from(ids));
+ const fingerprints=new Set();
+ for(const id of ids){
+  const cmd=(t,jump=0,slide=0)=>run('abilityFrame({'+id+':5},'+t+',runnerPose('+t+','+jump+','+slide+'))');
+  const a=cmd(.3),b=cmd(.55,.4),c=cmd(.8,0,.42);
+  assert.ok(a.length>3&&a.length<60,id);assert.notEqual(JSON.stringify(a),JSON.stringify(b),id);
+  for(const v of [...a,...b,...c]){assert.ok(v.size>0&&v.alpha>=0&&v.alpha<=1,id);assert.ok((v.p||[...v.a,...v.b]).every(Number.isFinite),id)}
+  fingerprints.add(JSON.stringify(a));
+ }
+ assert.equal(fingerprints.size,11);assert.equal(run('abilityFrame({},0,runnerPose(0,0,0)).length'),0);
+});
+check('dragon mouth origin follows standing, jumping and sliding head, stream projects forwards',()=>{
+ for(const [j,s] of [[0,0],[.4,0],[0,.42]]){
+  const pose=run('runnerPose(.5,'+j+','+s+')'),cmd=run('abilityFrame({dragon:5},.5,runnerPose(.5,'+j+','+s+'))');
+  m(pose.head[1]-.09,cmd[0].p[1]);m(pose.head[2]+.23,cmd[0].p[2]);assert.ok(cmd.some(v=>v.p[2]>cmd[0].p[2]+3));
+ }
+});
+check('rose recolors all hearts, captures gold flight tint and reverts when expired',()=>{
+ run('start();nextGroup=1e6;activate("rose");recordPickup({kind:"heart",l:0,at:0},2)');
+ assert.equal(run('heartTint()'),'#ffd05a');assert.equal(run('pickupEffects[0].color'),'#ffd05a');
+ run('active.rose=.01;update(.05)');assert.equal(run('heartTint()'),'#ff648d');assert.equal(run('pickupEffects[0].color'),'#ffd05a');
+});
+check('magnet curves heart path across lanes without moving other power-ups or changing contact',()=>{
+ run('start();activate("magnet")');let a=run('magnetPose({kind:"heart",l:0},12,{y:1})'),b=run('magnetPose({kind:"heart",l:0},1,{y:1})');
+ assert.ok(Math.abs(b.x)<Math.abs(a.x));m(-2.1,run('magnetPose({kind:"power",l:0},1,{y:1}).x'));assert.equal(run('ghostOpacity()'),1);run('activate("ghost")');assert.ok(run('ghostOpacity()')<1);
+});
+check('environment effects correspond to existing protection rules',()=>{
+ run('start();active={vines:10,frost:8,dragon:8}');
+ assert.equal(run('obstacleFX({kind:"ob",l:1,ob:["Abgrund","side","gap"]},10)'),'vines');
+ assert.equal(run('obstacleFX({kind:"ob",l:1,ob:["Fallender Fels","side"]},10)'),'frost');
+ assert.equal(run('obstacleFX({kind:"ob",l:1,ob:["Kistenstapel","side"]},3)'),'dragon');
+ assert.equal(run('obstacleFX({kind:"ob",l:0,ob:["Kistenstapel","side"]},3)'),null);
+});
+check('all ability demos complete without changing rewards, branch or high score',()=>{
+ run('save.hearts=123;save.best=456');
+ for(const id of run('powers.map(p=>p[0])')){
+  run('startAbilityDemo("'+id+'")');assert.ok(run('portalDemo&&abilityState()["'+id+'"]>0'));
+  run('for(let i=0;i<500;i++)update(.025)');assert.equal(run('mode'),'menu',id);assert.equal(run('page'),'updates');assert.equal(run('save.hearts'),123);assert.equal(run('save.best'),456);assert.equal(run('abilityDemo'),null);
+ }
 });
 console.log(JSON.stringify(tests,null,2));if(tests.some(t=>!t.pass))process.exitCode=1;
