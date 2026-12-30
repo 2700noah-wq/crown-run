@@ -3,15 +3,14 @@
 const abilityDescriptions={
  book:'Schwebende Runenseiten und magische Portale',bolt:'Elektrische Blitze und eine schnelle Lichtspur',
  magnet:'Pulsierende Magnetwellen ziehen Herzen an',rose:'Alle Herzen werden zu Gold; goldene Blüten umgeben dich',
- time:'Eine rotierende Zeitspirale und ein magisches Zifferblatt',phoenix:'Feurige Flügel und glühende Federn',
- dragon:'Ein Feuerstrahl direkt aus dem Mund',frost:'Eiskristalle und gefrorene bewegliche Hindernisse',
+ time:'Eine rotierende Zeitspirale und ein magisches Zifferblatt',phoenix:'Verbrennen, Asche, Wiedergeburt mit Feuerflügeln',
+ dragon:'Ein Feuerstrahl direkt aus dem Mund',frost:'Automatische Eisrampe über Sprunghindernisse',
  ghost:'Ein durchscheinender Körper mit Geisternachbildern',vines:'Wachsende Ranken und eine Brücke über Abgründe',
  rift:'Ein kosmischer Wirbel und Sterne in der Zufallsdimension'
 };
 const goldHeart='#ffd05a';
 const heartTint=()=>active.rose>0?goldHeart:heartColor;
-const frostTarget=o=>o.kind==='ob'&&/Fallen|Pendelklinge|roll|Lore|Fallender|Dampf|Lawine/.test(o.ob[0]);
-function abilityState(){return {...active,bolt:boost>0?1:0,rift:dimensionTime>0?dimensionTime:0}}
+function abilityState(){return {...active,phoenix:active.phoenix>0||phoenixAfterglow>0||phoenixNow()?.wings>.12?1:0,bolt:boost>0?1:0,rift:dimensionTime>0?dimensionTime:0}}
 function ghostOpacity(){return active.ghost>0?.48:1}
 function magnetPose(o,d,pose){
  if(o.kind!=='heart'||!(active.magnet>0)||d>13||d<0)return {x:laneX(o.l),y:pose.y};
@@ -72,20 +71,21 @@ function abilityFrame(s,t,pose){
    for(let side of [-1,1]){let a=[side*.28,.08,0];for(let i=1;i<=9;i++){let u=i/9,b=[side*(.3+.36*u)+Math.sin(u*8+t*4)*.13,.09+u*.91, -.12-u*.6];line(a,b,'#378743',.09,.95);point(b,i%2?'#a1e970':'#54c76d',.14,.9,'petal');a=b}}
  }
  if(on('rift')){
-   const entry=easePickup((10-s.rift)/.8);if(entry<1){ring([0,pose.head[1]-.3,1.3],.3+entry*2.2,'#d7a8ff',1-entry,false);ring([0,.05,0],.4+entry*3.1,'#e6b5ff',1-entry)}
+   const entry=easePickup((abilityDurations.rift-s.rift)/.8);if(entry<1){ring([0,pose.head[1]-.3,1.3],.3+entry*2.2,'#d7a8ff',1-entry,false);ring([0,.05,0],.4+entry*3.1,'#e6b5ff',1-entry)}
    for(let j=0;j<3;j++){let a=t*2.4+j*tau/3;for(let i=0;i<7;i++){let f=i/7,b=a-f*1.45;point([Math.cos(b)*(1.1+f*.35),cy+Math.sin(b)*(.7+f*.4),Math.sin(b+t)*.7],'#c295ff',.13*(1-f*.65),.9*(1-f*.6))}}
    ring([0,.06,0],1.12,'#ba8bff',.75)
  }
  return items;
 }
+function magicCommands(pose){const normal=abilityFrame(abilityState(),sim,pose);return normal.concat(phoenixParticles(phoenixNow(),pose).map(e=>({...e,rebirth:true})));}
 function renderAbilities3D(pose){
  const yaw=pose.sliding*.14,world=p=>[px+Math.cos(yaw)*p[0]+Math.sin(yaw)*p[2],p[1],4-Math.sin(yaw)*p[0]+Math.cos(yaw)*p[2]];
- for(const e of abilityFrame(abilityState(),sim,pose)){
-   modelOpacity=e.alpha*runnerVisibility();const col=powerRGB(e.color);
+ for(const e of magicCommands(pose)){
+   modelOpacity=e.alpha*(e.rebirth?1:runnerVisibility());const col=powerRGB(e.color);
    if(e.kind==='ring'){draw('portal-ring',...world(e.p),e.size,e.size,1,col,0,e.flat?Math.PI/2:0);continue}
    if(e.kind==='line'){const a=world(e.a),b=world(e.b),d=b.map((v,i)=>v-a[i]);draw('fx-line',...a.map((v,i)=>(v+b[i])/2),e.size,Math.hypot(...d),e.size,col,Math.atan2(d[0],d[2]),Math.atan2(Math.hypot(d[0],d[2]),d[1]));continue}
    if(e.kind==='heart'){renderHeart3D(...world(e.p),sim,e.size*3,sim*.5,heartTint());continue}
-   const type=e.kind==='flame'||e.kind==='wisp'?'fx-cloud':e.kind==='ice'?'fx-ice':e.kind==='page'?'fx-page':'pickup-spark';
+   const type=e.kind==='flame'||e.kind==='wisp'||e.kind==='ash'?'fx-cloud':e.kind==='ice'?'fx-ice':e.kind==='page'?'fx-page':'pickup-spark';
    draw(type,...world(e.p),e.size*(e.kind==='wisp'?1.7:1),e.size*(e.kind==='flame'?1.25:e.kind==='wisp'?2:1.55),e.size*(e.kind==='flame'?2.4:1),col,e.kind==='flame'?0:sim*2,0);
  }
  modelOpacity=1;
@@ -93,8 +93,8 @@ function renderAbilities3D(pose){
 function paintAbilities2D(c,pose,screen,project,unit){
  const proj=p=>{const [x,y]=screen(p);if(p[2]<=.3)return [x,y,1];const [sx,gy,k]=project(px+p[0],p[2]);const mix=easePickup((p[2]-.3)/1.8);return [mixPickup(x,sx,mix),mixPickup(y,gy-p[1]*unit*k,mix),mixPickup(1,k,mix)]};
  c.save();
- for(const e of abilityFrame(abilityState(),sim,pose)){
-   c.globalAlpha=e.alpha*runnerVisibility();c.strokeStyle=e.color;c.fillStyle=e.color;
+ for(const e of magicCommands(pose)){
+   c.globalAlpha=e.alpha*(e.rebirth?1:runnerVisibility());c.strokeStyle=e.color;c.fillStyle=e.color;
    if(e.kind==='line'){let a=proj(e.a),b=proj(e.b);c.lineWidth=Math.max(1,e.size*unit*a[2]);c.lineCap='round';c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();continue}
    const [x,y,k]=proj(e.p),r=Math.max(.6,e.size*unit*k);
    if(e.kind==='ring'){c.lineWidth=Math.max(1,unit*.024);c.beginPath();c.ellipse(x,y,r,r*.27,0,0,Math.PI*2);c.stroke();continue}
@@ -111,20 +111,17 @@ function paintAbilities2D(c,pose,screen,project,unit){
 function obstacleFX(o,d){
  if(o.kind!=='ob'||d>22||d< -3)return null;
  if(active.vines>0&&o.ob[2]==='gap')return 'vines';
- if(active.frost>0&&frostTarget(o))return 'frost';
  if(active.dragon>0&&o.ob[2]!=='gap'&&Math.abs(laneX(o.l)-px)<.95&&d<5.5)return 'dragon';
  return null;
 }
 function obstacleMagic3D(o,x,z){
  const fx=obstacleFX(o,z-4);if(!fx)return;
  if(fx==='vines'){const len=o.ob[1]==='side'?7:2.1;for(let i=0;i<12;i++){let zz=z-len/2+len*i/11;box(x,.10,zz,1.8,.13,.20,[.31,.53,.17]);for(let s of [-1,1])draw('fx-line',x+s*(.73+.08*Math.sin(i+sim*4)),.16,zz,.12,len/11+.13,.12,[.24,.64,.19],0,Math.PI/2)}}
- if(fx==='frost'){modelOpacity=.58;box(x,.7,z,1.72,1.4,.95,[.52,.83,.97]);modelOpacity=1;for(let i=0;i<5;i++)draw('fx-ice',x+(i-2)*.32,.2+(i%3)*.65,z-.48,.26,.56,.27,[.67,.94,1],i*.8)}
  if(fx==='dragon'){for(let i=0;i<7;i++){let f=(sim*3+i/7)%1;modelOpacity=1-f;draw('fx-cloud',x+Math.sin(i*2.4)*.65,.3+f*1.5,z-.35,.25+f*.25,.45,.28,[1,.32+f*.33,.06])}modelOpacity=1}
 }
 function obstacleMagic2D(c,o,x,y,s,d){
  const fx=obstacleFX(o,d);if(!fx)return;c.save();
  if(fx==='vines'){for(let i=0;i<6;i++){let yy=y-s*.04-i*s*.10;artOval(c,x,yy,s*.76,s*.075,'#497d2a');for(let side of [-1,1])artOval(c,x+side*s*.58,yy-s*.025,s*.15,s*.08,'#a5d569')}}
- if(fx==='frost'){c.globalAlpha=.6;c.fillStyle='#9feaff';c.fillRect(x-s*.69,y-s*1.15,s*1.38,s*1.12);c.globalAlpha=.9;for(let i=0;i<5;i++){let xx=x+(i-2)*s*.26,yy=y-s*(.18+i%3*.29);artPoly(c,[[xx,yy-s*.28],[xx+s*.10,yy],[xx,yy+s*.18],[xx-s*.10,yy]],'#d2f8ff')}}
  if(fx==='dragon'){for(let i=0;i<7;i++){let f=(sim*3+i/7)%1;c.globalAlpha=1-f;let xx=x+Math.sin(i*2.4)*s*.65,yy=y-s*(.15+f*1.5),r=s*(.12+f*.15);artOval(c,xx,yy,r,r*1.7,i%2?'#ffb62e':'#f36122')}}
  c.restore();
 }
