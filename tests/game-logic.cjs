@@ -2,7 +2,7 @@ const fs=require('fs'), vm=require('vm'), assert=require('assert/strict');
 const source=fs.readFileSync(__dirname+'/../game.js','utf8');
 const node=()=>({classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},append(){},querySelector(){return node()},addEventListener(){},getContext(){return null},setPointerCapture(){}});
 const elements=new Map();const context=vm.createContext({document:{getElementById(id){if(!elements.has(id))elements.set(id,node());return elements.get(id)},querySelectorAll(){return []},createElement:node},window:{addEventListener(){}},localStorage:{getItem(){return null},setItem(){}},alert(){},performance:{now:()=>0},requestAnimationFrame(){},console});
-vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
+vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
 function m(exp,actual){assert.ok(Math.abs(exp-actual)<0.02,`expected ${exp}, got ${actual}`)}
 check('start / menu / restart reset',()=>{run('start(); distance=100; die();');assert.equal(run('mode'),'dead');run('start()');assert.equal(run('mode'),'run');assert.equal(run('distance'),0);run('menu()');assert.equal(run('mode'),'menu')});
 check('10 -> 12 -> 14.4 m/s, no obstacle/boost',()=>{run('start(); nextGroup=100000; objects=[];');const a=run('speed');run('for(let i=0;i<140;i++)update(.05)');const b=run('speed');run('for(let i=0;i<140;i++)update(.05)');const c=run('speed');m(10,a);m(12,b);m(14.4,c);return [a,b,c]});
@@ -75,5 +75,35 @@ check('castle intersections leave a clear choice window',()=>{
 });
 check('generator stops before story transition and restarts in the new zone',()=>{
  run('start();stage=2;speed=30;local=740;objects=[];nextGroup=749;update(.05)');assert.ok(run('objects.every(o=>o.at<=778)'));assert.equal(run('lanes'),3);run('advance()');assert.equal(run('nextGroup'),40);assert.equal(run('objects.length'),0);
+});
+check('power pickup uses actual swept position and excludes neighbouring lanes across frames',()=>{
+ run('start();nextGroup=1e6;local=9;distance=9;objects=[{kind:"power",at:10,l:1,id:"book"},{kind:"power",at:10,l:2,id:"frost"},{kind:"power",at:12.8,l:2,id:"rose"},{kind:"power",at:20,l:2,id:"dragon"}];update(.025)');
+ assert.ok(run('active.book>0'));assert.equal(run('pickupEffects.length'),1);run('input(1,0);for(let i=0;i<30;i++)update(.025)');
+ assert.equal(run('active.frost'),undefined);assert.equal(run('active.rose'),undefined);assert.equal(run('lastPowerAt'),10);
+ run('while(local<20.1)update(.025)');assert.ok(run('active.dragon>0'));assert.ok(run('active.book>0'));assert.equal(run('lastPowerAt'),20);
+});
+check('physical lane sweep cannot collect from opposite track, even while target lane changes',()=>{
+ run('start();nextGroup=1e6;objects=[];input(1,0)');
+ assert.equal(run('collectibleHit({kind:"power",at:10,l:2},9,10,0,.4,false)'),false);
+ assert.equal(run('collectibleHit({kind:"power",at:10,l:1},9,10,0,.4,false)'),true);
+ assert.equal(run('collectibleHit({kind:"power",at:10,l:2},10.8,12,0,2.1,false)'),false);
+ assert.equal(run('collectibleHit({kind:"heart",at:10,l:0},9,10,0,0,true)'),true);
+});
+check('hearts and magnet award exactly once, rose bonus and dimension multiplier retained',()=>{
+ run('start();portalDemo=true;nextGroup=1e6;stage=7;dimensionTime=10;mult=3;active={magnet:10,rose:10};local=9;objects=[{kind:"heart",at:10,l:0},{kind:"heart",at:10,l:1},{kind:"heart",at:10,l:2}];update(.05)');
+ assert.equal(run('runHearts'),18);assert.equal(run('pickupEffects.length'),3);run('for(let i=0;i<10;i++)update(.05)');assert.equal(run('runHearts'),18);
+});
+check('pickup effects smoothly fly to runner then burst and expire; actual heart meshes valid',()=>{
+ run('start();recordPickup({kind:"heart",at:1,l:0},1)');let a=run('pickupFrame(pickupEffects[0],sim,px,1.2)'),b=run('pickupFrame(pickupEffects[0],sim+.25,px,1.2)'),c=run('pickupFrame(pickupEffects[0],sim+.52,px,1.2)');
+ assert.ok(a.visible&&b.visible&&!c.visible);assert.ok(Math.abs(b.x)<Math.abs(a.x));assert.ok(b.size<a.size);assert.ok(c.burst>0&&c.alpha<1);assert.equal(run('pickupParticles(pickupEffects[0],pickupFrame(pickupEffects[0],sim+.52,px,1.2),8).length'),8);
+ assert.equal(run('Object.keys(buildHeartMeshes(v=>{if(!v.every(Number.isFinite)||v.length%18||v.length===0)throw Error("bad heart mesh");return v.length})).length'),3);
+ run('sim+=1.2;updatePickupFeed()');assert.equal(run('pickupEffects.length'),0);assert.equal(run('pickupNotices.length'),0);
+});
+check('pickup demo is nonpersistent and can be replayed',()=>{
+ run('save.hearts=33;save.best=22;$("pickupDemo").onclick();for(let i=0;i<100;i++)update(.025)');assert.equal(run('save.hearts'),33);assert.ok(run('runHearts>=3'));assert.ok(run('active.book>0'));assert.equal(run('active.bolt'),undefined);assert.equal(run('active.frost'),undefined);run('for(let i=0;i<180;i++)update(.025)');assert.equal(run('mode'),'menu');assert.equal(run('save.best'),22);assert.equal(run('save.hearts'),33);assert.equal(run('pickupEffects.length'),0);
+});
+check('same row selects first physical contact regardless of array order',()=>{
+ run('start();nextGroup=1e6;stage=7;speed=40;local=9;distance=9;lane=2;px=0;objects=[{kind:"power",at:10,l:2,id:"frost"},{kind:"power",at:10,l:1,id:"book"}];update(.05)');
+ assert.ok(run('active.book>0'));assert.equal(run('active.frost'),undefined);assert.equal(run('pickupEffects.length'),1);
 });
 console.log(JSON.stringify(tests,null,2));if(tests.some(t=>!t.pass))process.exitCode=1;
