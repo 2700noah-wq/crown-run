@@ -31,11 +31,13 @@ if(tab==='Kleidung & Accessoires')for(const [id,n,c] of clothing){let owned=save
 }let ed=$('editor');ed.classList.toggle('hidden',!(save.selected==='custom'&&invTab==='Charaktere'));ed.innerHTML='<h3>Charakter anpassen</h3>';const fields=[['sex','Körpervariante',['Weiblich','Männlich']],['skin','Hautfarbe','color'],['hair','Haarfarbe','color'],['style','Frisur',['Kahl','Kurz','Lang','Zopf']],['beard','Bart',['Kein','Kurz','Lang']],['body','Körperbau',['Bodybuilder','Gymfreak','Shredded','Durchtrainiert','Dünn']],['muscle','Muskulatur','range'],['chest','Brustgröße','range'],['hip','Hüftgröße','range'],['seat','Gesäßgröße','range']];for(const [k,n,kind] of fields){if(k==='body'&&save.custom.sex!=='Männlich')continue;let l=document.createElement('label');l.textContent=n;let i=document.createElement(Array.isArray(kind)?'select':'input');if(Array.isArray(kind))for(const s of kind){let o=document.createElement('option');o.textContent=s;i.append(o)}else{i.type=kind;i.min=0;i.max=100}i.value=save.custom[k];i.onchange=()=>{save.custom[k]=i.value;persist();if(k==='sex')drawMenu()};l.append(i);ed.append(l)}}
 drawMenu();
 const powerGallery=$('powerGallery');if(powerGallery)for(const [id,name,icon] of powers){const item=document.createElement('div');item.className='power-gallery-item';item.innerHTML=(powerIconMarkup(id)||icon)+'<span>'+name+'</span>';powerGallery.append(item)}
-let mode='menu',stage=0,distance=0,local=0,speed=10,runHearts=0,sim=0,lane=1,lanes=4,px=-1.05,jump=0,slide=0,active={},objects=[],nextGroup=40,boost=0,dimensionTime=0,mult=1,dimTheme=0,branch=null,invul=0,turnVisual=0,portal=null,portalDemo=false;
+const lanes=3; // Fixed left, middle and right tracks in every world.
+let mode='menu',stage=0,distance=0,local=0,speed=10,runHearts=0,sim=0,lane=1,px=0,jump=0,slide=0,active={},objects=[],nextGroup=40,boost=0,dimensionTime=0,mult=1,dimTheme=0,branch=null,invul=0,turnVisual=0,portal=null,portalDemo=false;
 const laneX=(l,n=lanes)=>(l-(n-1)/2)*2.1;
 function currentZone(){return dimensionTime>0?{name:'Zufallsdimension ×'+mult,type:'dimension',pool:dimension,sky:[[.22,.13,.4],[.08,.32,.33],[.4,.15,.25]][dimTheme],ground:[[.35,.16,.48],[.1,.45,.4],[.48,.21,.34]][dimTheme]}:zones[stage]}
-function resetGroups(){portal=null;objects=[];nextGroup=40;branch=null}
-function start(){portalDemo=false;window.CrownAudio?.unlock();sound('click');stage=0;distance=local=sim=runHearts=jump=slide=boost=dimensionTime=invul=0;speed=10;lane=1;lanes=4;px=laneX(lane);active={};resetGroups();mode='run';$('menu').classList.add('hidden');$('overlay').classList.add('hidden');$('hud').classList.remove('hidden');$('hint').textContent='Wische zum Ausweichen · Hoch = Springen · Runter = Rutschen'}
+let guideLane=1,lastPattern='';
+function resetGroups(){portal=null;objects=[];nextGroup=local+40;branch=null;guideLane=lane;lastPattern=''}
+function start(){portalDemo=false;window.CrownAudio?.unlock();sound('click');stage=0;distance=local=sim=runHearts=jump=slide=boost=dimensionTime=invul=0;speed=10;lane=1;px=laneX(lane);active={};resetGroups();mode='run';$('menu').classList.add('hidden');$('overlay').classList.add('hidden');$('hud').classList.remove('hidden');$('hint').textContent='Wische zum Ausweichen · Hoch = Springen · Runter = Rutschen'}
 $('start').onclick=start;
 // Isolated demonstration: no hearts, records or unlocks are awarded.
 $('portalDemo').onclick=()=>{start();portalDemo=true;speed=12;nextGroup=1e6;objects=[{kind:'ob',at:31,l:lane,ob:['Kistenstapel','side']}];activate('book');};
@@ -44,9 +46,57 @@ function resume(){mode='run';$('overlay').classList.add('hidden')}
 function menu(){portal=null;portalDemo=false;mode='menu';$('overlay').classList.add('hidden');$('hud').classList.add('hidden');$('menu').classList.remove('hidden');showPage('home')}
 $('pause').onclick=()=>{if(mode!=='run')return;mode='pause';dialog('Pause','Verschnaufpause','Dein Lauf ist angehalten.',[['Weiter',resume],['Hauptmenü',menu]])};
 function pickPower(){let p=Math.random()*100;for(let a of powers){let w=a[3];if(stage===7&&a[0]==='dragon')w=8;if(stage===7&&a[0]==='rift')w=6;if((p-=w)<0)return a[0]}return 'book'}
-function addGroup(at){let z=currentZone(),n=Math.floor(Math.random()*(lanes+1)),ls=Array.from({length:lanes},(_,i)=>i).sort(()=>Math.random()-.5).slice(0,n),group=[],possible=[];if(n===lanes){let safe=rand(ls);for(let l of ls){let ob=rand(l===safe?z.pool.filter(a=>a[1]!=='side'):z.pool);group.push({kind:'ob',at,l,ob})}}else for(const l of ls)group.push({kind:'ob',at,l,ob:rand(z.pool)});
-for(const o of group){objects.push(o);if(Math.random()<.35)possible.push({kind:'power',at:at+(Math.random()<.5?-1:1)*Math.max(7,speed*.45),l:o.l,id:pickPower()})}possible.sort(()=>Math.random()-.5);objects.push(...possible.slice(0,2));let hl=rand(Array.from({length:lanes},(_,i)=>i));for(let j=0;j<4;j++)objects.push({kind:'heart',at:at+10+j*3,l:hl});
-if(z.type==='castle'&&at>80&&at<720&&Math.random()<.15&&!branch)branch={at:at+18,choice:0};
+// Sequences rather than synchronized obstacle walls. Each row has a clear lane,
+// and consecutive clear lanes are at most one swipe apart. All positions are in metres.
+const trackPatterns=[
+  {id:'single',rows:[1],weight:16},
+  {id:'stagger',rows:[1,1],weight:27},
+  {id:'slalom',rows:[1,1,1],weight:23},
+  {id:'gate',rows:[1,2],weight:13},
+  {id:'split',rows:[2,1,1],weight:10},
+  {id:'mixed',rows:[1,1,1],types:['jump','slide','jump'],weight:11}
+];
+function choosePattern(){const options=trackPatterns.filter(p=>p.id!==lastPattern);let n=Math.random()*options.reduce((a,p)=>a+p.weight,0);for(const p of options){n-=p.weight;if(n<0)return p}return options[0]}
+function predictedSpeed(at){const cap=stage===7?40:30;return Math.min(cap,speed*Math.pow(1.2,Math.max(0,at-local)/Math.max(10,speed)/7))}
+function rowSpacing(at){return Math.max(10,predictedSpeed(at)*.72)+Math.random()*3}
+function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function addGroup(at){
+  const z=currentZone(),pattern=choosePattern(),limit=(stage===7||dimensionTime>0)?Infinity:778;
+  const rows=[],group=[],powersNear=[];
+  let rowAt=at,previousBlocked=-1;lastPattern=pattern.id;
+  for(let i=0;i<pattern.rows.length&&rowAt<=limit;i++){
+    const prevGuide=guideLane,neighbors=[0,1,2].filter(l=>Math.abs(l-prevGuide)<=1);
+    // Clear lane may remain or shift by one. Slalom deliberately moves the route.
+    guideLane=rand((pattern.id==='slalom'||pattern.id==='split')&&i>0?neighbors.filter(l=>l!==prevGuide):neighbors);
+    let blocked=shuffle([0,1,2].filter(l=>l!==guideLane));
+    if(pattern.id==='slalom'&&guideLane!==prevGuide)blocked=[prevGuide,...blocked.filter(l=>l!==prevGuide)];
+    else if(blocked.length>1&&blocked[0]===previousBlocked)blocked.reverse();
+    const count=pattern.rows[i],type=pattern.types?.[i],pool=type?z.pool.filter(a=>a[1]===type):z.pool;
+    blocked=blocked.slice(0,count);previousBlocked=blocked[0];
+    const row={at:rowAt,safe:guideLane,blocked};rows.push(row);
+    for(const l of blocked){const ob=rand(pool.length?pool:z.pool);group.push({kind:'ob',at:rowAt,l,ob})}
+    rowAt+=rowSpacing(rowAt);
+  }
+  if(!rows.length)return at+30;
+  // Same power-up rules as before: 35% per obstacle, equally before/after,
+  // at most two distinct lanes per sequence, safely separated from the obstacle.
+  for(const o of group)if(Math.random()<.35){
+    const gap=Math.max(5,Math.min(10,predictedSpeed(o.at)*.25+3));
+    const atPower=o.at+(Math.random()<.5?-1:1)*gap;
+    if(atPower<=limit)powersNear.push({kind:'power',at:atPower,l:o.l,id:pickPower()});
+  }
+  const picked=[];for(const p of shuffle(powersNear))if(!picked.some(x=>x.l===p.l)&&picked.length<2)picked.push(p);
+  // Four hearts per sequence follow the clear route, not a random blocked lane.
+  const trail=rows.length===1?[-6,-3,2,5].map(d=>({r:rows[0],d})):
+    [{r:rows[0],d:-4},{r:rows[0],d:2},{r:rows[1],d:-3},{r:rows[rows.length-1],d:3}];
+  const hearts=trail.map(({r,d})=>({kind:'heart',at:r.at+d,l:r.safe})).filter(h=>h.at<=limit);
+  objects.push(...group,...picked,...hearts);
+  objects.sort((a,b)=>a.at-b.at);
+  const end=rows[rows.length-1].at;
+  let next=end+Math.max(14,predictedSpeed(end)*.83)+Math.random()*6;
+  // Castle intersections retain their original choice mechanic, but only in a clear stretch.
+  if(z.type==='castle'&&end>80&&end<675&&Math.random()<.15&&!branch){branch={at:end+31,choice:0};next=Math.max(next,branch.at+4+Math.max(14,predictedSpeed(branch.at)*.83))}
+  return next;
 }
 function activate(id){sound('power');let p=powers.find(a=>a[0]===id);if(id==='bolt'){boost=200;return}if(id==='rift'){if(stage!==7||dimensionTime>0)return;dimensionTime=10;mult=2+Math.floor(Math.random()*3);dimTheme=Math.floor(Math.random()*3);resetGroups();invul=1;return}active[id]=id==='phoenix'?Infinity:p[4];}
 function cut(type,title,msg,after){sound('portal');mode='scene';dialog(type,title,msg,[['Weiter',()=>{after();resume()}]])}
@@ -64,15 +114,16 @@ function portalVisuals(){if(!portal){const v=portalPreview();return v?[v]:[]}con
 function runnerVisibility(){if(!portal)return 1;const p=portal;return Math.max(1-easePortal((local-p.entry+.05)/p.fade),easePortal((local-p.exit+.15)/p.fade))}
 function survive(o){if(passiveProtection(o))return true;if(active.book>0||active.phoenix>0){beginPortal(o,active.book>0?'book':'phoenix');return true}return false}
 function die(){if(portalDemo){menu();showPage('updates');return}sound('hit');mode='dead';save.best=Math.max(save.best,Math.floor(distance));persist();dialog('Lauf beendet',Math.floor(distance)+' Meter','♥ '+runHearts+' gesammelt · Rekord '+save.best+' m',[['Nochmal',start],['Hauptmenü',menu]])}
-function advance(){if(stage>=7)return;sound('portal');stage++;local=0;lanes=4;lane=clamp(lane,0,3);boost=0;resetGroups();speed=25;invul=1}
+function advance(){if(stage>=7)return;sound('portal');stage++;local=0;lane=clamp(lane,0,lanes-1);boost=0;resetGroups();speed=25;invul=1}
 function transition(){let old=stage;if(old===0||old===5){cut('Schlosstor','Kein Einlass','Die Wache verweigert dir den Eintritt. Ein Feuerball sprengt das Tor auf.',advance)}else if(old===1){cut('Thronsaal','„Meine Zeit ist noch nicht gekommen“','Der König wehrt deinen Feuerball mit einem magischen Schild ab. Ein Portal trifft dich und versetzt dich ins Gebirge.',advance)}else if(old===6){cut('Thronsaal','Der Feuerball trifft!','Du fliehst aus dem Schloss und erreichst die endlose Wüste.',advance)}else advance()}
 function input(dx,dy){if(mode!=='run'||boost>0||portal&&local<portal.exit+portal.fade)return;if(Math.abs(dx)>Math.abs(dy)){const dir=Math.sign(dx);if(branch&&branch.at-local<25&&branch.at-local>=-4){branch.choice=dir;sound('lane');return}const next=clamp(lane+dir,0,lanes-1);if(next!==lane)sound('lane');lane=next}else if(dy<0){if(jump<=0){sound('jump');jump=.8;slide=0}}else{if(slide<=0)sound('slide');slide=.85;jump=0}}
 let touch=null;canvas.addEventListener('pointerdown',e=>{touch=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointerup',e=>{if(!touch)return;let dx=e.clientX-touch[0],dy=e.clientY-touch[1];touch=null;if(Math.hypot(dx,dy)>20)input(dx,dy)});window.addEventListener('keydown',e=>{let a={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(a){e.preventDefault();input(...a)}});
 function update(dt){if(mode!=='run')return;let inDim=dimensionTime>0;sim+=dt;for(let k in active){active[k]-=dt;if(active[k]<=0)delete active[k]}invul=Math.max(0,invul-dt);jump=Math.max(0,jump-dt);slide=Math.max(0,slide-dt);let cap=stage===7?40:30;speed=Math.min(cap,speed*Math.pow(1.2,dt/7));if(!inDim&&[2,3,4].includes(stage)&&local>=740){speed=Math.min(speed,25+(30-25)*(800-local)/60)}let move=(boost>0?100:speed)*dt*(active.time>0?.55:1);if(boost>0){move=Math.min(move,boost);boost-=move;if(boost<=0)invul=2}let prev=local;distance+=move;local+=move;px+=(laneX(lane)-px)*Math.min(1,dt*13);if(portal&&local>=portal.end){portal=null;invul=Math.max(invul,1.5)}if(portalDemo&&local>=55){menu();showPage('updates');return}
 if(inDim){dimensionTime-=dt;if(dimensionTime<=0){dimensionTime=0;cut('Dimensionsriss','Der Riesen-Oktopus!','Ein gigantischer Oktopus wirft dich zurück in die Wüste.',()=>{resetGroups();nextGroup=local+40;invul=1});return}}
 if(!inDim&&stage<7&&local>=800){transition();return}
-if(stage===2&&!inDim){let seg=Math.floor(local/100),desired=[4,4,3,2,1,3,4,4][seg]||4;if(desired!==lanes){lanes=desired;lane=clamp(lane,0,lanes-1);objects=objects.filter(o=>o.at<local||o.l<lanes);nextGroup=Math.max(nextGroup,local+45);invul=Math.max(invul,.6)}}else if(lanes!==4){lanes=4}
-if(nextGroup<local+22)nextGroup=local+40;while(nextGroup<local+150&&(stage===7||nextGroup<785||inDim)){addGroup(nextGroup);nextGroup+=Math.max(22,speed*1.35)+Math.random()*13}
+// Track width is constant, including bridges, mountain passes and dimensions.
+if(nextGroup<local+8)nextGroup=local+40;
+while(nextGroup<local+150&&(stage===7||nextGroup<=778||inDim))nextGroup=addGroup(nextGroup);
 if(branch&&branch.at<=local){if(boost>0)branch.choice=rand([-1,0,1]);turnVisual=branch.choice*1.0;branch=null}
 for(let o of objects){
   if(o.done)continue;
@@ -82,7 +133,7 @@ for(let o of objects){
   if(o.at>local+1||o.at<prev-3)continue;
   o.done=true;if(o.l!==lane&&!(o.kind==='heart'&&active.magnet>0))continue;
   if(o.kind==='heart'){sound('heart');let value=(inDim?mult:1)*(active.rose>0?2:1);runHearts+=value;if(!portalDemo){save.hearts+=value;persist()}}
-  else if(o.kind==='power'){if(boost<=0)activate(o.id)}
+  else if(o.kind==='power'){if(boost<=0){const oldObjects=objects;activate(o.id);if(objects!==oldObjects)break}}
   else if(o.kind==='ob'){if(!avoids(o)&&!survive(o)){die();break}if(mode!=='run')break}
 }
 objects=objects.filter(o=>o.at>local-12&&(!o.done||o.kind==='ob'));$('zone').textContent=currentZone().name;$('meters').textContent=Math.floor(distance).toLocaleString('de-AT')+' m';$('hearts').textContent=runHearts;$('speed').textContent=speed.toFixed(1)+' m/s';$('powers').innerHTML=Object.entries(active).map(([id,t])=>'<span>'+powerIconMarkup(id,save.skins[id])+' '+powers.find(p=>p[0]===id)[1]+' '+(t===Infinity?'bereit':t.toFixed(1)+'s')+'</span>').join('')+(boost>0?'<span>'+powerIconMarkup('bolt',save.skins.bolt)+' Blitz '+Math.ceil(boost)+' m</span>':'')+(portal?'<span>Magisches Portal</span>':'')+(invul>0?'<span>Schutz '+invul.toFixed(1)+'s</span>':'');$('hint').textContent=branch&&branch.at-local<30?'Kreuzung: ← links · ohne Geste geradeaus · rechts →':sim<9?'Wische zum Ausweichen · Hoch springen · Runter rutschen':'';
