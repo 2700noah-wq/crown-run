@@ -2,7 +2,7 @@ const fs=require('fs'), vm=require('vm'), assert=require('assert/strict');
 const source=fs.readFileSync(__dirname+'/../game.js','utf8');
 const node=()=>({classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},append(){},querySelector(){return node()},addEventListener(){},getContext(){return null},setPointerCapture(){}});
 const elements=new Map();const context=vm.createContext({location:new URL(process.env.CROWN_TEST_URL||'https://2700noah-wq.github.io/crown-run/'),document:{getElementById(id){if(!elements.has(id))elements.set(id,node());return elements.get(id)},querySelectorAll(){return []},createElement:node},window:{addEventListener(){}},localStorage:{getItem(){return null},setItem(){}},alert(){},performance:{now:()=>0},requestAnimationFrame(){},console});
-vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../abilities.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../rescue.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../quality.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../avatar.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
+vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../abilities.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../rescue.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../quality.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../avatar.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../dragos.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
 function m(exp,actual){assert.ok(Math.abs(exp-actual)<0.02,`expected ${exp}, got ${actual}`)}
 check('start / menu / restart reset',()=>{run('start(); distance=100; die();');assert.equal(run('mode'),'dead');run('start()');assert.equal(run('mode'),'run');assert.equal(run('distance'),0);run('menu()');assert.equal(run('mode'),'menu')});
 check('10 -> 12 -> 14.4 m/s, no obstacle/boost',()=>{run('start(); nextGroup=100000; objects=[];');const a=run('speed');run('for(let i=0;i<140;i++)update(.05)');const b=run('speed');run('for(let i=0;i<140;i++)update(.05)');const c=run('speed');m(10,a);m(12,b);m(14.4,c);return [a,b,c]});
@@ -243,5 +243,29 @@ check('purchase celebration only on successful new purchases',()=>{
  assert.equal(run('buy("qa-item",100,save.clothes,"Duplicate")'),false);
  assert.equal(elements.get('purchaseNotice').innerHTML,prev);
  assert.equal(run('save.clothes.filter(x=>x==="qa-item").length'),1);
+});
+check('Dragos is a purchasable character and uses articulated finite geometry in every phase',()=>{
+ assert.equal(run('chars.find(c=>c[0]==="dragos")[1]'),'Dragos');
+ for(const [jump,slide] of [[0,0],[.7,0],[.4,0],[.1,0],[0,.8],[0,.42],[0,.05]])for(const t of [0,.15,.4]){
+  const parts=run('dragosParts('+t+',runnerPose('+t+','+jump+','+slide+'))');
+  assert.equal(parts.filter(p=>p.tag==='foot').length,4);assert.equal(parts.filter(p=>p.kind==='panel').length,6);
+  for(const p of parts){const coords=p.kind==='panel'?p.points.flat():p.kind==='rod'?p.a.concat(p.b):p.center;assert.ok(coords.every(Number.isFinite));if(p.kind!=='panel')assert.ok(p.w>0&&p.d>0)}
+  assert.ok(run('dragosParts('+t+',runnerPose('+t+','+jump+','+slide+')).filter(p=>p.kind==="panel").every(p=>{const a=dragosTriangleVertices(p.points);return a.length>0&&a.length%18===0&&a.every(Number.isFinite)})'));
+ }
+});
+check('Dragos unfolds wings and lifts his full body during jump; folds membrane and lowers head during glide',()=>{
+ const get=(t,j,s)=>run('dragosParts('+t+',runnerPose('+t+','+j+','+s+'))'),standing=get(.2,0,0),air=get(.2,.4,0),glide=get(.2,0,.42);
+ const spread=p=>Math.max(...p.filter(x=>x.kind==='panel').flatMap(x=>x.points.map(v=>Math.abs(v[0]))));
+ const head=p=>p.find(x=>x.tag==='head').center[1];
+ assert.ok(spread(air)>spread(standing)*1.5);assert.ok(spread(glide)<spread(standing)*.7);assert.ok(head(air)>head(standing)+1);assert.ok(head(glide)<head(standing)-.5);
+ assert.notDeepEqual(air.filter(p=>p.kind==='panel'),get(.3,.4,0).filter(p=>p.kind==='panel'));
+ const mouth=run('dragosEffectPose(.2,runnerPose(.2,0,0)).head');assert.ok(mouth.every(Number.isFinite));
+});
+check('rounded avatar torso and pelvis have no diagonal seam or pointed protrusion at extremes',()=>{
+ for(const value of [0,50,100]){
+  const parts=run('customAvatarParts(customPreviewPose(),{chest:'+value+',seat:'+value+'})');
+  for(const tag of ['pelvis','chest','waist','upper-torso']){const part=parts.find(p=>p.tag===tag);assert.equal(part.kind,'sphere');assert.ok(part.h>=.39)}
+  assert.ok(!parts.some(p=>['front-seam','embroidery'].includes(p.tag)));
+ }
 });
 console.log(JSON.stringify(tests,null,2));if(tests.some(t=>!t.pass))process.exitCode=1;
