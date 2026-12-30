@@ -60,8 +60,8 @@ const lanes=3; // Fixed left, middle and right tracks in every world.
 let mode='menu',stage=0,distance=0,local=0,speed=10,runHearts=0,sim=0,lane=1,px=0,jump=0,slide=0,active={},objects=[],nextGroup=40,boost=0,dimensionTime=0,mult=1,dimTheme=0,branch=null,invul=0,turnVisual=0,portal=null,portalDemo=false,abilityDemo=null,phoenixRebirth=null,phoenixAfterglow=0,iceRamp=null;
 const laneX=(l,n=lanes)=>(l-(n-1)/2)*2.1;
 function currentZone(){return dimensionTime>0?{name:'Zufallsdimension ×'+mult,type:'dimension',pool:dimension,sky:[[.22,.13,.4],[.08,.32,.33],[.4,.15,.25]][dimTheme],ground:[[.35,.16,.48],[.1,.45,.4],[.48,.21,.34]][dimTheme]}:zones[stage]}
-let guideLane=1,lastPattern='',pickupEffects=[],pickupNotices=[],lastPowerAt=-Infinity,pickupFeedKey='';
-function resetGroups(){portal=null;phoenixRebirth=null;phoenixAfterglow=0;iceRamp=null;pickupEffects=[];pickupNotices=[];lastPowerAt=-Infinity;pickupFeedKey='';$('pickupFeed').innerHTML='';objects=[];nextGroup=local+40;branch=null;guideLane=lane;lastPattern=''}
+let guideLane=1,lastPattern='',lastPowerSpawnAt=-Infinity,pickupEffects=[],pickupNotices=[],lastPowerAt=-Infinity,pickupFeedKey='';
+function resetGroups(){portal=null;phoenixRebirth=null;phoenixAfterglow=0;iceRamp=null;pickupEffects=[];pickupNotices=[];lastPowerAt=-Infinity;pickupFeedKey='';$('pickupFeed').innerHTML='';objects=[];nextGroup=local+40;branch=null;guideLane=lane;lastPattern='';lastPowerSpawnAt=-Infinity}
 function start(){portalDemo=false;abilityDemo=null;window.CrownAudio?.unlock();sound('click');stage=0;distance=local=sim=runHearts=jump=slide=boost=dimensionTime=invul=0;speed=10;lane=1;px=laneX(lane);active={};resetGroups();mode='run';$('menu').classList.add('hidden');$('overlay').classList.add('hidden');$('hud').classList.remove('hidden');$('hint').textContent='Wische zum Ausweichen · Hoch = Springen · Runter = Rutschen'}
 $('start').onclick=start;
 // Isolated demonstration: no hearts, records or unlocks are awarded.
@@ -107,57 +107,74 @@ function resume(){mode='run';$('overlay').classList.add('hidden')}
 function menu(){abilityDemo=null;phoenixRebirth=null;phoenixAfterglow=0;iceRamp=null;active={};boost=dimensionTime=0;portal=null;pickupEffects=[];pickupNotices=[];pickupFeedKey='';$('pickupFeed').innerHTML='';portalDemo=false;mode='menu';$('overlay').classList.add('hidden');$('hud').classList.add('hidden');$('menu').classList.remove('hidden');showPage('home')}
 $('pause').onclick=()=>{if(mode!=='run')return;mode='pause';dialog('Pause','Verschnaufpause','Dein Lauf ist angehalten.',[['Weiter',resume],['Hauptmenü',menu]])};
 function pickPower(){let p=Math.random()*100;for(let a of powers){let w=a[3];if(stage===7&&a[0]==='dragon')w=8;if(stage===7&&a[0]==='rift')w=6;if((p-=w)<0)return a[0]}return 'book'}
-// Sequences rather than synchronized obstacle walls. Each row has a clear lane,
-// and consecutive clear lanes are at most one swipe apart. All positions are in metres.
+// A gradual, deterministic difficulty curve. Skill gates are special rows with
+// a jump lane and a slide lane; the third lane is blocked. They never require a power-up.
 const trackPatterns=[
-  {id:'single',rows:[1],weight:16},
-  {id:'stagger',rows:[1,1],weight:27},
-  {id:'slalom',rows:[1,1,1],weight:23},
-  {id:'gate',rows:[1,2],weight:13},
-  {id:'split',rows:[2,1,1],weight:10},
-  {id:'mixed',rows:[1,1,1],types:['jump','slide','jump'],weight:11}
+ {id:'single',rows:[1],weights:[38,18,8,4,3]},
+ {id:'stagger',rows:[1,1],weights:[31,26,17,12,8]},
+ {id:'slalom',rows:[1,1,1],weights:[17,20,19,17,15]},
+ {id:'gate',rows:[1,2],weights:[8,14,17,17,17]},
+ {id:'split',rows:[2,1,1],weights:[4,10,15,16,15]},
+ {id:'mixed',rows:[1,1,1],types:['jump','slide','jump'],weights:[2,7,9,10,10]},
+ {id:'trial',rows:[1,3,1],weights:[0,10,16,19,21]},
+ {id:'trial-switch',rows:[2,3,2],weights:[0,0,9,20,25]}
 ];
-function choosePattern(){const options=trackPatterns.filter(p=>p.id!==lastPattern);let n=Math.random()*options.reduce((a,p)=>a+p.weight,0);for(const p of options){n-=p.weight;if(n<0)return p}return options[0]}
+function difficultyProfile(at=local){
+ const level=dimensionTime>0?4:stage===0?(at<220?0:1):stage===1?1:stage<=3?2:stage<=6?3:4;
+ return {level,cap:stage===7?40:30,powerChance:[.35,.30,.26,.23,.20][level],powerCooldown:[2.2,2.7,3.3,3.8,4.2][level],rowTime:[.92,.80,.72,.68,.65][level],groupTime:[1.08,.97,.86,.81,.76][level]};
+}
+function choosePattern(at){const level=difficultyProfile(at).level,options=trackPatterns.filter(p=>p.id!==lastPattern&&p.weights[level]>0);let n=Math.random()*options.reduce((a,p)=>a+p.weights[level],0);for(const p of options){n-=p.weights[level];if(n<0)return p}return options[0]}
 function predictedSpeed(at){const cap=stage===7?40:30;return Math.min(cap,speed*Math.pow(1.2,Math.max(0,at-local)/Math.max(10,speed)/7))}
-function rowSpacing(at){return Math.max(10,predictedSpeed(at)*.72)+Math.random()*3}
+function rowSpacing(at,skillAdjacent=false){const d=difficultyProfile(at);return skillAdjacent?Math.max(14,d.cap*1.12)+Math.random()*2:Math.max(10,(d.level===0?predictedSpeed(at):d.cap)*d.rowTime)+Math.random()*2.5}
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function addGroup(at){
-  const z=currentZone(),pattern=choosePattern(),limit=(stage===7||dimensionTime>0)?Infinity:778;
-  const rows=[],group=[],powersNear=[];
-  let rowAt=at,previousBlocked=-1;lastPattern=pattern.id;
-  for(let i=0;i<pattern.rows.length&&rowAt<=limit;i++){
-    const prevGuide=guideLane,neighbors=[0,1,2].filter(l=>Math.abs(l-prevGuide)<=1);
-    // Clear lane may remain or shift by one. Slalom deliberately moves the route.
-    guideLane=rand((pattern.id==='slalom'||pattern.id==='split')&&i>0?neighbors.filter(l=>l!==prevGuide):neighbors);
-    let blocked=shuffle([0,1,2].filter(l=>l!==guideLane));
-    if(pattern.id==='slalom'&&guideLane!==prevGuide)blocked=[prevGuide,...blocked.filter(l=>l!==prevGuide)];
-    else if(blocked.length>1&&blocked[0]===previousBlocked)blocked.reverse();
-    const count=pattern.rows[i],type=pattern.types?.[i],pool=type?z.pool.filter(a=>a[1]===type):z.pool;
-    blocked=blocked.slice(0,count);previousBlocked=blocked[0];
-    const row={at:rowAt,safe:guideLane,blocked};rows.push(row);
-    for(const l of blocked){const ob=rand(pool.length?pool:z.pool);group.push({kind:'ob',at:rowAt,l,ob})}
-    rowAt+=rowSpacing(rowAt);
+ const z=currentZone(),d=difficultyProfile(at),pattern=choosePattern(at),limit=(stage===7||dimensionTime>0)?Infinity:778;
+ const rows=[],group=[];
+ let rowAt=at,previousBlocked=-1;lastPattern=pattern.id;
+ for(let i=0;i<pattern.rows.length&&rowAt<=limit;i++){
+  const prevGuide=guideLane,neighbors=[0,1,2].filter(l=>Math.abs(l-prevGuide)<=1),count=pattern.rows[i];
+  guideLane=rand((pattern.id==='slalom'||pattern.id==='split')&&i>0?neighbors.filter(l=>l!==prevGuide):neighbors);
+  if(count===3){
+   // Two ways through every gate. The designated route remains within one swipe
+   // of the previous traversable lane, even when both outside lanes are occupied.
+   const other=rand([0,1,2].filter(l=>l!==guideLane)),jumpLane=Math.random()<.5?guideLane:other,slideLane=jumpLane===guideLane?other:guideLane;
+   const sideLane=[0,1,2].find(l=>l!==jumpLane&&l!==slideLane);
+   const shapes=[[jumpLane,['Sprunghürde','jump']],[slideLane,['Ducktor','slide']],[sideLane,['Sperrmauer','side']]];
+   for(const [l,ob] of shapes)group.push({kind:'ob',at:rowAt,l,ob,route:guideLane,challenge:true});
+   rows.push({at:rowAt,safe:guideLane,blocked:[sideLane],skill:true,open:[jumpLane,slideLane]});
+  }else{
+   let blocked=shuffle([0,1,2].filter(l=>l!==guideLane));
+   if(pattern.id==='slalom'&&guideLane!==prevGuide)blocked=[prevGuide,...blocked.filter(l=>l!==prevGuide)];
+   else if(blocked.length>1&&blocked[0]===previousBlocked)blocked.reverse();
+   const type=pattern.types?.[i],pool=type?z.pool.filter(a=>a[1]===type):z.pool;
+   blocked=blocked.slice(0,count);previousBlocked=blocked[0];
+   rows.push({at:rowAt,safe:guideLane,blocked,open:[0,1,2].filter(l=>!blocked.includes(l))});
+   for(const l of blocked)group.push({kind:'ob',at:rowAt,l,route:guideLane,ob:rand(pool.length?pool:z.pool)});
   }
-  if(!rows.length)return at+30;
-  // Same power-up rules as before: 35% per obstacle, equally before/after,
-  // at most two distinct lanes per sequence, safely separated from the obstacle.
-  for(const o of group)if(Math.random()<.35){
-    const gap=Math.max(5,Math.min(10,predictedSpeed(o.at)*.25+3));
-    const atPower=o.at+(Math.random()<.5?-1:1)*gap;
-    if(atPower<=limit)powersNear.push({kind:'power',at:atPower,l:o.l,id:pickPower()});
-  }
-  const picked=[];for(const p of shuffle(powersNear))if(!picked.some(x=>x.l===p.l)&&picked.length<2)picked.push(p);
-  // Four hearts per sequence follow the clear route, not a random blocked lane.
-  const trail=rows.length===1?[-6,-3,2,5].map(d=>({r:rows[0],d})):
-    [{r:rows[0],d:-4},{r:rows[0],d:2},{r:rows[1],d:-3},{r:rows[rows.length-1],d:3}];
-  const hearts=trail.map(({r,d})=>({kind:'heart',at:r.at+d,l:r.safe})).filter(h=>h.at<=limit);
-  objects.push(...group,...picked,...hearts);
-  objects.sort((a,b)=>a.at-b.at);
-  const end=rows[rows.length-1].at;
-  let next=end+Math.max(14,predictedSpeed(end)*.83)+Math.random()*6;
-  // Castle intersections retain their original choice mechanic, but only in a clear stretch.
-  if(z.type==='castle'&&end>80&&end<675&&Math.random()<.15&&!branch){branch={at:end+31,choice:0};next=Math.max(next,branch.at+4+Math.max(14,predictedSpeed(branch.at)*.83))}
-  return next;
+  rowAt+=rowSpacing(rowAt,count===3||pattern.rows[i+1]===3);
+ }
+ if(!rows.length)return at+30;
+ // Power-ups occur per row instead of multiplying with the number of blockers.
+ // Minimum separation limits protection chaining; a pickup never overlaps an obstacle.
+ const picked=[];
+ for(const r of rows){
+  if(r.skill||Math.random()>=d.powerChance)continue;
+  const gap=Math.max(5,Math.min(10,predictedSpeed(r.at)*.25+3)),atPower=r.at+(Math.random()<.5?-1:1)*gap,l=rand(r.blocked);
+  if(atPower>limit||atPower-lastPowerSpawnAt<d.cap*d.powerCooldown||picked.length>=2||picked.some(p=>p.l===l))continue;
+  if([...objects,...group].some(o=>o.kind==='ob'&&o.l===l&&Math.abs(o.at-atPower)<3))continue;
+  picked.push({kind:'power',at:atPower,l,id:pickPower()});lastPowerSpawnAt=atPower;
+ }
+ // Hearts remain optional rewards. On tougher tracks they no longer mark one
+ // perfect route, but always stay on a traversable normal lane.
+ const normal=rows.filter(r=>!r.skill),first=normal[0],last=normal[normal.length-1],middle=normal[Math.min(1,normal.length-1)];
+ const trail=normal.length===1?[-6,-3,2,5].map(delta=>({r:first,delta})):[{r:first,delta:-4},{r:first,delta:2},{r:middle,delta:-3},{r:last,delta:3}];
+ const hearts=trail.map(({r,delta})=>({kind:'heart',at:r.at+delta,l:d.level<2?r.safe:rand(r.open)})).filter(h=>h.at<=limit&&!group.some(o=>o.l===h.l&&Math.abs(o.at-h.at)<1.9));
+ objects.push(...group,...picked,...hearts);
+ objects.sort((a,b)=>a.at-b.at);
+ const end=rows[rows.length-1].at;
+ let next=end+Math.max(14,(d.level===0?predictedSpeed(end):d.cap)*d.groupTime)+(rows[rows.length-1].skill?d.cap*.38:0)+Math.random()*4;
+ if(z.type==='castle'&&end>80&&end<675&&Math.random()<.15&&!branch){branch={at:end+31,choice:0};next=Math.max(next,branch.at+4+Math.max(14,predictedSpeed(branch.at)*.83))}
+ return next;
 }
 function activate(id){sound('power');let p=powers.find(a=>a[0]===id);if(id==='bolt'){boost=boltDistance;return}if(id==='rift'){if(stage!==7||dimensionTime>0)return;dimensionTime=abilityDurations.rift;mult=2+Math.floor(Math.random()*3);dimTheme=Math.floor(Math.random()*3);resetGroups();invul=1;return}active[id]=p[4];}
 function cut(type,title,msg,after){sound('portal');mode='scene';dialog(type,title,msg,[['Weiter',()=>{after();resume()}]])}
@@ -177,8 +194,8 @@ function survive(o){if(passiveProtection(o))return true;if(active.book>0){beginP
 function die(){if(portalDemo){menu();showPage('updates');return}sound('hit');mode='dead';save.best=Math.max(save.best,Math.floor(distance));persist();dialog('Lauf beendet',Math.floor(distance)+' Meter','♥ '+runHearts+' gesammelt · Rekord '+save.best+' m',[['Nochmal',start],['Hauptmenü',menu]])}
 function advance(){if(stage>=7)return;sound('portal');stage++;local=0;lane=clamp(lane,0,lanes-1);boost=0;resetGroups();speed=25;invul=1}
 function transition(){let old=stage;if(old===0||old===5){cut('Schlosstor','Kein Einlass','Die Wache verweigert dir den Eintritt. Ein Feuerball sprengt das Tor auf.',advance)}else if(old===1){cut('Thronsaal','„Meine Zeit ist noch nicht gekommen“','Der König wehrt deinen Feuerball mit einem magischen Schild ab. Ein Portal trifft dich und versetzt dich ins Gebirge.',advance)}else if(old===6){cut('Thronsaal','Der Feuerball trifft!','Du fliehst aus dem Schloss und erreichst die endlose Wüste.',advance)}else advance()}
-function input(dx,dy){if(mode!=='run'||boost>0||phoenixRebirth||iceRamp?.entered||portal&&local<portal.exit+portal.fade)return;if(Math.abs(dx)>Math.abs(dy)){const dir=Math.sign(dx);if(branch&&branch.at-local<25&&branch.at-local>=-4){branch.choice=dir;sound('lane');return}const next=clamp(lane+dir,0,lanes-1);if(next!==lane)sound('lane');lane=next}else if(dy<0){if(jump<=0){sound('jump');jump=.8;slide=0}}else{if(slide<=0)sound('slide');slide=.85;jump=0}}
-let touch=null;canvas.addEventListener('pointerdown',e=>{touch=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointerup',e=>{if(!touch)return;let dx=e.clientX-touch[0],dy=e.clientY-touch[1];touch=null;if(Math.hypot(dx,dy)>20)input(dx,dy)});window.addEventListener('keydown',e=>{if(mode!=='run'||e.defaultPrevented)return;let a={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(a){e.preventDefault();input(...a)}});
+function input(dx,dy){if(mode!=='run'||boost>0||phoenixRebirth||iceRamp?.entered||portal&&local<portal.exit+portal.fade)return;if(Math.abs(dx)>Math.abs(dy)){const dir=Math.sign(dx);if(branch&&branch.at-local<25&&branch.at-local>=-4){branch.choice=dir;sound('lane');return}const next=clamp(lane+dir,0,lanes-1);if(next!==lane)sound('lane');lane=next}else if(dy<0){if(jump<=0){sound('jump');jump=.8;slide=0}}else{if(slide<=0){sound('slide');slide=.85;jump=0}}}
+let touch=null;canvas.addEventListener('pointerdown',e=>{touch=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointerup',e=>{if(!touch)return;let dx=e.clientX-touch[0],dy=e.clientY-touch[1];touch=null;if(Math.hypot(dx,dy)>20)input(dx,dy)});window.addEventListener('keydown',e=>{if(mode!=='run'||e.defaultPrevented||e.repeat)return;let a={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(a){e.preventDefault();input(...a)}});
 function update(dt){if(mode!=='run')return;let inDim=dimensionTime>0;sim+=dt;updatePickupFeed();if(phoenixRebirth){updatePhoenix();refreshHud();return}phoenixAfterglow=Math.max(0,phoenixAfterglow-dt);for(let k in active){active[k]-=dt;if(active[k]<=0)delete active[k]}invul=Math.max(0,invul-dt);jump=Math.max(0,jump-dt);slide=Math.max(0,slide-dt);let cap=stage===7?40:30;speed=Math.min(cap,speed*Math.pow(1.2,dt/7));if(!inDim&&[2,3,4].includes(stage)&&local>=740){speed=Math.min(speed,25+(30-25)*(800-local)/60)}let move=(boost>0?100:speed)*dt*(active.time>0?.55:1);if(boost>0){move=Math.min(move,boost);boost-=move;if(boost<=0)invul=2}let prev=local,prevX=px;distance+=move;local+=move;px+=(laneX(lane)-px)*Math.min(1,dt*13);if(portal&&local>=portal.end){portal=null;invul=Math.max(invul,1.5)}if(portalDemo&&!iceRamp?.entered&&(abilityDemo?sim>=abilityDemo.end:local>=55)){menu();showPage('updates');return}
 if(inDim){dimensionTime-=dt;if(dimensionTime<=0){dimensionTime=0;cut('Dimensionsriss','Der Riesen-Oktopus!','Ein gigantischer Oktopus wirft dich zurück in die Wüste.',()=>{resetGroups();nextGroup=local+40;invul=1});return}}
 if(!inDim&&stage<7&&local>=800){transition();return}
@@ -215,7 +232,7 @@ for(let o of objects){
 }
 objects=objects.filter(o=>o.at>local-12&&!o.collected);refreshHud();
 }
-function refreshHud(){$('zone').textContent=currentZone().name;$('meters').textContent=Math.floor(distance).toLocaleString('de-AT')+' m';$('hearts').textContent=runHearts;$('hearts').parentElement?.classList.toggle('golden',active.rose>0);$('speed').textContent=speed.toFixed(1)+' m/s';$('powers').innerHTML=Object.entries(active).map(([id,t])=>'<span>'+powerIconMarkup(id,save.skins[id])+' '+powers.find(p=>p[0]===id)[1]+' '+(t===Infinity?'bereit':t.toFixed(1)+'s')+'</span>').join('')+(boost>0?'<span>'+powerIconMarkup('bolt',save.skins.bolt)+' Blitz '+Math.ceil(boost)+' m</span>':'')+(dimensionTime>0?'<span>'+powerIconMarkup('rift',save.skins.rift)+' Dimensionsriss '+dimensionTime.toFixed(1)+'s</span>':'')+(portal?'<span>Magisches Portal</span>':'')+(phoenixRebirth?'<span class="phoenix-status">'+powerIconMarkup('phoenix')+' '+phoenixNow().stage+'</span>':'')+(iceRamp?.entered?'<span>Eisrampe</span>':'')+(invul>0?'<span>Schutz '+invul.toFixed(1)+'s</span>':'');$('hint').textContent=branch&&branch.at-local<30?'Kreuzung: ← links · ohne Geste geradeaus · rechts →':sim<9?'Wische zum Ausweichen · Hoch springen · Runter rutschen':'';
+function refreshHud(){$('zone').textContent=currentZone().name;$('meters').textContent=Math.floor(distance).toLocaleString('de-AT')+' m';$('hearts').textContent=runHearts;$('hearts').parentElement?.classList.toggle('golden',active.rose>0);$('speed').textContent=speed.toFixed(1)+' m/s';$('powers').innerHTML=Object.entries(active).map(([id,t])=>'<span>'+powerIconMarkup(id,save.skins[id])+' '+powers.find(p=>p[0]===id)[1]+' '+(t===Infinity?'bereit':t.toFixed(1)+'s')+'</span>').join('')+(boost>0?'<span>'+powerIconMarkup('bolt',save.skins.bolt)+' Blitz '+Math.ceil(boost)+' m</span>':'')+(dimensionTime>0?'<span>'+powerIconMarkup('rift',save.skins.rift)+' Dimensionsriss '+dimensionTime.toFixed(1)+'s</span>':'')+(portal?'<span>Magisches Portal</span>':'')+(phoenixRebirth?'<span class="phoenix-status">'+powerIconMarkup('phoenix')+' '+phoenixNow().stage+'</span>':'')+(iceRamp?.entered?'<span>Eisrampe</span>':'')+(invul>0?'<span>Schutz '+invul.toFixed(1)+'s</span>':'');$('hint').textContent=branch&&branch.at-local<30?'Kreuzung: ← links · ohne Geste geradeaus · rechts →':objects.some(o=>o.challenge&&!o.done&&o.at-local>0&&o.at-local<Math.max(35,speed*2.1))?'Prüfung: Hürde überspringen oder unter dem Tor rutschen':sim<9?'Wische zum Ausweichen · Hoch springen · Runter rutschen':'';
 }
 const fallback=!gl?canvas.getContext('2d'):null;
 let mesh,program,loc={},modelOpacity=1,runnerTint=null,materialCode=0,skyProgram,skyBuffer,skyLoc={};
