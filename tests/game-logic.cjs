@@ -2,7 +2,7 @@ const fs=require('fs'), vm=require('vm'), assert=require('assert/strict');
 const source=fs.readFileSync(__dirname+'/../game.js','utf8');
 const node=()=>({classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},append(){},querySelector(){return node()},addEventListener(){},getContext(){return null},setPointerCapture(){}});
 const elements=new Map();const context=vm.createContext({document:{getElementById(id){if(!elements.has(id))elements.set(id,node());return elements.get(id)},querySelectorAll(){return []},createElement:node},window:{addEventListener(){}},localStorage:{getItem(){return null},setItem(){}},alert(){},performance:{now:()=>0},requestAnimationFrame(){},console});
-vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../abilities.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
+vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../abilities.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../rescue.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
 function m(exp,actual){assert.ok(Math.abs(exp-actual)<0.02,`expected ${exp}, got ${actual}`)}
 check('start / menu / restart reset',()=>{run('start(); distance=100; die();');assert.equal(run('mode'),'dead');run('start()');assert.equal(run('mode'),'run');assert.equal(run('distance'),0);run('menu()');assert.equal(run('mode'),'menu')});
 check('10 -> 12 -> 14.4 m/s, no obstacle/boost',()=>{run('start(); nextGroup=100000; objects=[];');const a=run('speed');run('for(let i=0;i<140;i++)update(.05)');const b=run('speed');run('for(let i=0;i<140;i++)update(.05)');const c=run('speed');m(10,a);m(12,b);m(14.4,c);return [a,b,c]});
@@ -24,9 +24,9 @@ check('book rescue animates entrance and exit without pausing simulation',()=>{
   assert.ok(preview&&seen&&hidden&&exit&&keep);assert.equal(run('portal'),null);m(1,run('runnerVisibility()'))
 });
 check('long gaps and high speeds have an exit after the far edge',()=>{
-  for(const speed of [10,25,40]){run('start();stage=7;nextGroup=1e6;speed='+speed+';objects=[{kind:"ob",at:18,l:lane,ob:["Abgrund","side","gap"]}];activate("phoenix")');
+  for(const speed of [10,25,40]){run('start();stage=7;nextGroup=1e6;speed='+speed+';objects=[{kind:"ob",at:18,l:lane,ob:["Abgrund","side","gap"]}];activate("book")');
     let entered=false,emerged=false,hidden=false;
-    for(let i=0;i<180;i++){run('update(.025)');assert.equal(run('mode'),'run');if(run('!!portal')){entered=true;assert.ok(run('portal.entry<14.5&&portal.exit>21.5'));assert.equal(run('active.phoenix'),undefined);if(run('runnerVisibility()')<.05)hidden=true}else if(entered)emerged=true}
+    for(let i=0;i<180;i++){run('update(.025)');assert.equal(run('mode'),'run');if(run('!!portal')){entered=true;assert.ok(run('portal.entry<14.5&&portal.exit>21.5'));assert.equal(run('active.book'),undefined);if(run('runnerVisibility()')<.05)hidden=true}else if(entered)emerged=true}
     assert.ok(entered&&hidden&&emerged)}
 });
 check('dodging a hazard does not consume book; ordinary collisions still end run',()=>{run('start();nextGroup=1e6;objects=[{kind:"ob",at:8,l:lane,ob:["Kiste","jump"]}];activate("book"); input(1,0);for(let i=0;i<22;i++)update(.05)');assert.ok(run('active.book>0'));assert.equal(run('portal'),null);run('start();nextGroup=1e6;objects=[{kind:"ob",at:8,l:lane,ob:["Kistenstapel","side"]}];for(let i=0;i<22;i++)update(.05)');assert.equal(run('mode'),'dead')});
@@ -121,7 +121,7 @@ check('all eleven abilities generate distinct, finite, time-varying render comma
 check('dragon mouth origin follows standing, jumping and sliding head, stream projects forwards',()=>{
  for(const [j,s] of [[0,0],[.4,0],[0,.42]]){
   const pose=run('runnerPose(.5,'+j+','+s+')'),cmd=run('abilityFrame({dragon:5},.5,runnerPose(.5,'+j+','+s+'))');
-  m(pose.head[1]-.09,cmd[0].p[1]);m(pose.head[2]+.23,cmd[0].p[2]);assert.ok(cmd.some(v=>v.p[2]>cmd[0].p[2]+3));
+  m(pose.head[1]-.09,cmd[0].p[1]);m(pose.head[2]+.23,cmd[0].p[2]);assert.ok(cmd.some(v=>v.p&&v.p[2]>cmd[0].p[2]+3));
  }
 });
 check('rose recolors all hearts, captures gold flight tint and reverts when expired',()=>{
@@ -136,7 +136,7 @@ check('magnet curves heart path across lanes without moving other power-ups or c
 check('environment effects correspond to existing protection rules',()=>{
  run('start();active={vines:10,frost:8,dragon:8}');
  assert.equal(run('obstacleFX({kind:"ob",l:1,ob:["Abgrund","side","gap"]},10)'),'vines');
- assert.equal(run('obstacleFX({kind:"ob",l:1,ob:["Fallender Fels","side"]},10)'),'frost');
+ assert.equal(run('obstacleFX({kind:"ob",l:1,ob:["Fallender Fels","side"]},10)'),null);
  assert.equal(run('obstacleFX({kind:"ob",l:1,ob:["Kistenstapel","side"]},3)'),'dragon');
  assert.equal(run('obstacleFX({kind:"ob",l:0,ob:["Kistenstapel","side"]},3)'),null);
 });
@@ -146,5 +146,55 @@ check('all ability demos complete without changing rewards, branch or high score
   run('startAbilityDemo("'+id+'")');assert.ok(run('portalDemo&&abilityState()["'+id+'"]>0'));
   run('for(let i=0;i<500;i++)update(.025)');assert.equal(run('mode'),'menu',id);assert.equal(run('page'),'updates');assert.equal(run('save.hearts'),123);assert.equal(run('save.best'),456);assert.equal(run('abilityDemo'),null);
  }
+});
+check('all durations and boost distance shortened, finite phoenix expires',()=>{
+ const old={book:5,magnet:10,rose:10,time:6,phoenix:Infinity,dragon:8,frost:8,ghost:6,vines:10,rift:10};
+ for(const [id,n] of Object.entries(old)){
+  run('start();stage=7;activate("'+id+'")');const value=run(id==='rift'?'dimensionTime':'active["'+id+'"]');assert.ok(value>0&&value<n,id);
+ }
+ run('start();activate("bolt")');assert.equal(run('boost'),100);
+ run('start();activate("phoenix");active.phoenix=.01;nextGroup=1e6;update(.05)');assert.equal(run('active.phoenix'),undefined);
+});
+check('phoenix actual collision: fallen pose, flames, ash-only stage, regrowth, removed obstacle and resumed run at same position',()=>{
+ run('start();nextGroup=1e6;save.hearts=44;save.best=66;objects=[{kind:"ob",at:12,l:1,ob:["Kistenstapel","side"]},{kind:"ob",at:12,l:0,ob:["Kiste","jump"]}];activate("phoenix")');
+ let hit=false,ash=false,glow=false,removed=false,returned=false,where=0;
+ for(let i=0;i<240;i++){
+  run('update(.025)');assert.equal(run('mode'),'run');assert.equal(run('portal'),null);assert.equal(run('portalVisuals().length'),0);
+  if(run('!!phoenixRebirth')){
+   if(!hit){hit=true;where=run('local');assert.equal(run('active.phoenix'),undefined);assert.ok(run('objects.includes(phoenixRebirth.obstacle)'))}
+   m(where,run('local'));
+   if(run('phoenixNow().ash>.8&&runnerVisibility()<.01')){ash=true;assert.ok(run('magicCommands(runnerPose(sim,0,0)).some(p=>p.rebirth&&p.kind==="ash")'))}
+   if(run('phoenixNow().glow>.5&&runnerVisibility()>.1'))glow=true;
+   if(run('phoenixRebirth.obstacle.collected')){removed=true;assert.equal(run('objects.filter(o=>o.kind==="ob"&&o.l===1).length'),0)}
+  }else if(hit){returned=true;assert.ok(run('phoenixAfterglow>0'));break}
+ }
+ assert.ok(hit&&ash&&glow&&removed&&returned);run('update(.05)');assert.ok(run('local')>where);assert.equal(run('objects.filter(o=>o.l===0).length'),1);assert.equal(run('save.best'),66);assert.equal(run('save.hearts'),44);
+});
+check('phoenix uses no early portal, only one rescue; book takes priority when both armed',()=>{
+ run('start();nextGroup=1e6;activate("phoenix");objects=[{kind:"ob",at:7,l:1,ob:["Kistenstapel","side"]}];local=3;update(.025)');assert.equal(run('phoenixRebirth'),null);
+ run('while(!phoenixRebirth)update(.025)');run('while(phoenixRebirth)update(.025);invul=0;objects=[{kind:"ob",at:local+3,l:1,ob:["Kistenstapel","side"]}];for(let i=0;i<30&&mode==="run";i++)update(.025)');
+ assert.equal(run('mode'),'dead');run('start();nextGroup=1e6;activate("book");activate("phoenix");objects=[{kind:"ob",at:8,l:1,ob:["Kistenstapel","side"]}];while(!portal)update(.025)');assert.equal(run('phoenixRebirth'),null);assert.ok(run('active.phoenix>0'));
+});
+check('ice ramp covers only jump obstacles, has matching continuous geometry and profile at 10/25/40 m/s',()=>{
+ for(const speed of [10,25,40]){
+  run('start();stage=7;speed='+speed+';nextGroup=1e6;activate("frost");objects=[{kind:"ob",at:20,l:1,ob:["Holzkiste","jump"]}]');
+  let enter=false,high=false,exit=false;for(let i=0;i<250;i++){
+   run('update(.025)');assert.equal(run('mode'),'run');const h=run('currentRampHeight()');
+   if(h>.01)enter=true;if(h>1.95){high=true;assert.ok(run('Math.min(...runnerPose(sim,0,0).legs.map(l=>l.ankle[1]))>2'))}
+   if(enter&&!run('iceRamp')){exit=true;break}
+  }
+  assert.ok(enter&&high&&exit,speed);assert.equal(run('local>26'),true);
+ }
+ assert.equal(run('Object.keys(buildIceRampMeshes(v=>{if(!v.every(Number.isFinite)||v.length%18||v.length===0)throw Error("bad mesh");return v.length})).length'),2);
+ for(const ob of ['["Fallender Fels","side"]','["Fallenbalken","slide"]']){
+  run('start();nextGroup=1e6;activate("frost");objects=[{kind:"ob",at:8,l:1,ob:'+ob+'}];for(let i=0;i<50&&mode==="run";i++)update(.025)');
+  assert.equal(run('mode'),'dead');assert.equal(run('iceRamp'),null)
+ }
+});
+check('ice ramp remains until landing if frost expires, unused ramp cancels on lane change',()=>{
+ run('start();stage=7;nextGroup=1e6;activate("frost");objects=[{kind:"ob",at:18,l:1,ob:["Bodenriss","jump","gap"]}];while(!iceRamp?.entered)update(.025);active.frost=.01;update(.025)');
+ assert.equal(run('active.frost'),undefined);assert.ok(run('iceRamp.entered'));run('input(1,0)');assert.equal(run('lane'),1);run('while(iceRamp)update(.025)');assert.equal(run('mode'),'run');assert.equal(run('currentRampHeight()'),0);run('input(1,0)');assert.equal(run('lane'),2);
+ run('start();nextGroup=1e6;activate("frost");objects=[{kind:"ob",at:20,l:1,ob:["Holzkiste","jump"]}];update(.025)');assert.ok(run('iceRamp&&!iceRamp.entered'));run('input(1,0);update(.025)');
+ assert.equal(run('iceRamp'),null);
 });
 console.log(JSON.stringify(tests,null,2));if(tests.some(t=>!t.pass))process.exitCode=1;
