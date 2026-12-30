@@ -1,7 +1,7 @@
 'use strict';
 // Sends only the explicitly entered fields plus game/version/category metadata.
 const CrownFeedback=(()=>{
-  const VERSION='0.9.5', categories=['Bug','Verbesserung','Sonstiges'];
+  const VERSION='0.9.6', categories=['Bug','Verbesserung','Sonstiges'];
   function payload(data){
     const category=String(data.category||''),message=String(data.message||'').trim(),email=String(data.email||'').trim();
     if(!categories.includes(category)||!message||message.length>2000||email.length>254)return null;
