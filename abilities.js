@@ -77,7 +77,7 @@ function abilityFrame(s,t,pose){
  }
  return items;
 }
-function magicCommands(pose){const normal=abilityFrame(abilityState(),sim,pose);return normal.concat(phoenixParticles(phoenixNow(),pose).map(e=>({...e,rebirth:true})));}
+function magicCommands(pose){if(save.selected==='dragos')pose=dragosEffectPose(sim,pose);const normal=abilityFrame(abilityState(),sim,pose);return normal.concat(phoenixParticles(phoenixNow(),pose).map(e=>({...e,rebirth:true})));}
 function renderAbilities3D(pose){
  const yaw=pose.sliding*.14,world=p=>[px+Math.cos(yaw)*p[0]+Math.sin(yaw)*p[2],p[1],4-Math.sin(yaw)*p[0]+Math.cos(yaw)*p[2]];
  for(const e of magicCommands(pose)){
