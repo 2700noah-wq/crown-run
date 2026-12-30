@@ -35,4 +35,45 @@ check('update blog contains clean version labels',()=>{const html=fs.readFileSyn
 check('graphics palettes cover all seven environments and use valid colors',()=>{let zones=run('Array.from(new Set(zones.map(z=>z.type).concat("dimension")))');assert.equal(zones.length,7);for(const type of zones){const a=run('worldArt["'+type+'"]');assert.ok(a);for(const key of ['sky','hills','ground','road','leaf'])assert.ok(a[key].every(c=>/^#[0-9a-f]{6}$/i.test(c)));assert.ok(/^#[0-9a-f]{6}$/i.test(a.accent))}});
 check('scenery randomness is deterministic and safely bounded',()=>{let a=run('Array.from({length:100},()=>0).map((_,i)=>artRandom(i*301+17)())'),b=run('Array.from({length:100},()=>0).map((_,i)=>artRandom(i*301+17)())');assert.deepEqual(a,b);assert.ok(a.every(v=>v>=0&&v<1));assert.ok(new Set(a).size===100)});
 check('graphics version entry and script load order',()=>{const html=fs.readFileSync(__dirname+'/../index.html','utf8');assert.ok(html.includes('v0.6</small>'));assert.ok(html.indexOf('src="graphics.js"')<html.indexOf('src="visuals.js"'));assert.ok(html.indexOf('src="visuals.js"')<html.indexOf('src="game.js"'))});
+check('exactly three lanes, center spawn, no fourth lane even in mountains and dimensions',()=>{
+  run('start()');assert.equal(run('lanes'),3);m(0,run('px'));assert.deepEqual(Array.from(run('[laneX(0),laneX(1),laneX(2)]')),[-2.1,0,2.1]);
+  run('input(-1,0);input(-1,0);input(-1,0)');assert.equal(run('lane'),0);run('input(1,0);input(1,0);input(1,0)');assert.equal(run('lane'),2);
+  for(const stage of [0,1,2,3,4,5,6,7]){run('start();stage='+stage+';nextGroup=1e6;local=350;update(.05)');assert.equal(run('lanes'),3);if(stage<7){run('advance()');assert.equal(run('lanes'),3)}}
+  run('start();stage=7;activate("rift");nextGroup=1e6;update(.05)');assert.equal(run('lanes'),3);
+});
+check('1,680 sequences across zones and speed ranges: valid lanes, clear routes and no dense obstacle walls',()=>{
+ const stats={rows:0,single:0,double:0,sequence:0,patterns:new Set()};
+ for(const stage of [0,1,2,3,4,5,7,8])for(const speed of [10,25,40]){
+   run('start();stage='+Math.min(stage,7)+';speed='+speed+';dimensionTime='+(stage===8?10:0)+';nextGroup=40');let previous=null,reachable=[0,1,2],at=40;
+   for(let j=0;j<70;j++){
+     if(stage<7&&at>650){at=40;previous=null;reachable=[0,1,2];run('objects=[];local=0;branch=null;guideLane=1;lastPattern=String()')}
+     run('objects=[];local='+Math.max(0,at-70));let next=run('addGroup('+at+')');const data=run('objects.map(o=>({kind:o.kind,at:o.at,l:o.l,ob:o.ob}))');const pattern=run('lastPattern');stats.patterns.add(pattern);
+     assert.ok(next>at);assert.ok(data.every(o=>o.l>=0&&o.l<3));assert.equal(data.filter(o=>o.kind==='heart').length,4);
+     const items=data.filter(o=>o.kind==='ob'),rows=new Map();
+     for(const o of items){if(!rows.has(o.at))rows.set(o.at,[]);rows.get(o.at).push(o.l)}
+     assert.ok(rows.size>=1);if(rows.size>1)stats.sequence++;
+     for(const [d,blocked] of rows){
+      assert.ok(blocked.length===1||blocked.length===2);assert.equal(new Set(blocked).size,blocked.length);stats.rows++;stats[blocked.length===1?'single':'double']++;
+      const open=[0,1,2].filter(l=>!blocked.includes(l));
+      if(previous){assert.ok(d-previous.d>=9.99);assert.ok(previous.open.some(a=>open.some(b=>Math.abs(a-b)<=1)),'consecutive rows force a two-lane leap')}
+      reachable=open.filter(b=>reachable.some(a=>Math.abs(a-b)<=1));assert.ok(reachable.length,'no reachable path across multiple rows');previous={d,open};
+     }
+     assert.ok(data.filter(o=>o.kind==='power').length<=2);assert.equal(new Set(data.filter(o=>o.kind==='power').map(o=>o.l)).size,data.filter(o=>o.kind==='power').length);
+     for(const item of data.filter(o=>o.kind!=='ob'))assert.ok(items.every(o=>o.l!==item.l||Math.abs(o.at-item.at)>=1.9),'pickup overlaps obstacle');
+     at=next;
+   }
+ }
+ assert.equal(stats.patterns.size,6);assert.ok(stats.single/stats.rows>.7);assert.ok(stats.sequence>1200);return {...stats,patterns:[...stats.patterns]}
+});
+check('castle intersections leave a clear choice window',()=>{
+ run('start();stage=1;speed=25');let at=100,found=false;
+ for(let j=0;j<100&&!found;j++){
+   run('objects=[];branch=null;local=60');const next=run('addGroup('+at+')');if(run('!!branch')){const b=run('branch.at');assert.ok(run('objects.filter(o=>o.kind==="ob").every(o=>o.at<branch.at-25)'));assert.ok(next>=b+18);found=true}
+   at=100+j%5;
+ }
+ assert.ok(found);
+});
+check('generator stops before story transition and restarts in the new zone',()=>{
+ run('start();stage=2;speed=30;local=740;objects=[];nextGroup=749;update(.05)');assert.ok(run('objects.every(o=>o.at<=778)'));assert.equal(run('lanes'),3);run('advance()');assert.equal(run('nextGroup'),40);assert.equal(run('objects.length'),0);
+});
 console.log(JSON.stringify(tests,null,2));if(tests.some(t=>!t.pass))process.exitCode=1;
