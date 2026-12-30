@@ -9,3 +9,7 @@
 .power-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px;margin-top:12px}
 .power-gallery-item{display:flex;align-items:center;flex-direction:column;justify-content:center;min-height:110px;padding:8px;gap:3px;border:1px solid #a68e5444;border-radius:10px;background:radial-gradient(ellipse at 50% 35%,#3b4e43,#151f1a 72%);text-align:center;font-size:12px;color:#eddfbd}
 .power-gallery-item img{width:76px;height:76px;object-fit:contain}details summary{cursor:pointer;color:#ecd198;font-weight:650}details[open] summary{margin-bottom:6px}
+
+/* Atmospheric edge shading; HUD remains crisp and unobstructed. */
+body::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 42%,transparent 42%,#0d171628 82%,#101b1939 100%)}
+#hud,#menu,#overlay{z-index:2}
