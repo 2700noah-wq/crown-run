@@ -11,7 +11,7 @@ const qualityThemes={
 };
 // Restrict render resolution, rather than reducing scene quality on high-DPI phones.
 function qualityDpr(w,h,dpr=1){return Math.max(.65,Math.min(dpr||1,1.8,Math.sqrt(2350000/Math.max(1,w*h))))}
-function qualityLOD(z){return z<24?2:z<64?1:0}
+function qualityLOD(z){const detail=graphicsDetail();return z<24*detail?2:z<64*detail?1:0}
 function qualitySection(n,side){const r=artRandom((n+100000)*1387+(side+2)*1139);return Array.from({length:12},r)}
 function qualityGeometry(create){
  const out={},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -127,7 +127,7 @@ function renderQualityWorld(z){
   for(const side of [-1,1]){
    const edge=side*(w/2-.07);box(edge,-.035,p,.13,.13,16,type==='castle'?[.68,.65,.57]:[.54,.48,.33]);
    const v=qualitySection(n,side),x=side*(w/2+3.45+v[0]*2.2);
-   qualityScenery(type,x,p+7,n,side);
+   if(p<115*graphicsDetail()+30){qualityScenery(type,x,p+7,n,side);qualityLandmark(type,x,p+7,n,side);}
    if(k>=-1&&k<4&&(type==='meadow'||type==='forest')){
     // Weathered roadside stone markers; outside of all three lanes.
     if(n%2===0){qualityRock(side*(w/2+.24),p-2,.6,.33,[.54,.57,.40],n);qualityRock(side*(w/2+.28),p+4,.56,.28,[.60,.62,.48],n+1)}

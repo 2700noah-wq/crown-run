@@ -12,7 +12,7 @@ function dragosParts(time,pose){
  orb('body',body,.65,.56,1.10,red);orb('belly',[0,bodyY-.15,bodyZ+.07],.52,.32,.94,bronze);
  orb('haunch',[0,bodyY-.01,bodyZ-.39],.62,.49,.59,rust);
  rod('neck',neck,head,.40,.38,red);orb('head',head,.51,.42,.55,red);
- orb('muzzle',[0,headY-.09,headZ+.25],.40,.23,.47,rust);orb('jaw',[0,headY-.18,headZ+.23],.35,.13,.43,bronze);
+ orb('muzzle',[0,headY-.09,headZ+.25],.40,.23,.47,rust);for(const side of [-1,1])orb('brow',[side*.19,headY+.115,headZ+.12],.16,.10,.24,red);orb('jaw',[0,headY-.18,headZ+.23],.35,.13,.43,bronze);
  for(const side of [-1,1]){
   const x=side*.205;
   orb('eye',[x,headY+.025,headZ+.15],.105,.115,.095,[.99,.78,.26]);orb('pupil',[x*1.10,headY+.025,headZ+.17],.032,.085,.055,[.10,.10,.08]);
@@ -29,14 +29,14 @@ function dragosParts(time,pose){
   const beat=flight*Math.sin(time*19),spread=(.36+.56*flight)*(1-s)+.06*s,raise=(.38+.30*beat+.22*flight)*(1-s)+.045*s;
   const root=[side*.25,bodyY+.19,bodyZ+.22],wrist=[side*(.30+spread*.55),bodyY+raise,bodyZ-.02-.23*s],tip=[side*(.31+spread),bodyY+raise*.76,bodyZ-.40-.36*s];
   const finger1=[side*(.28+spread*.84),bodyY+raise*.18,bodyZ-.74-.20*s],finger2=[side*(.25+spread*.45),bodyY+raise*.03,bodyZ-.64-.18*s],base=[side*.25,bodyY+.10,bodyZ-.35];
-  membrane('wing-leading',[root,wrist,base],light);membrane('wing-middle',[wrist,tip,finger1,base],jade);membrane('wing-trailing',[base,finger1,finger2],jade.map(v=>v*.76));
+  membrane('wing-leading',[root,wrist,base],light);const inset=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k),scallop=(a,b)=>{const q=inset(a,b,.5);return inset(q,wrist,.18)};membrane('wing-middle',[wrist,tip,scallop(tip,finger1),finger1,base],jade);membrane('wing-trailing',[base,finger1,scallop(finger1,finger2),finger2],jade.map(v=>v*.76));
   rod('wing-arm',root,wrist,.105,.10,rust);rod('wing-spar',wrist,tip,.065,.060,bronze);rod('wing-spar',wrist,finger1,.055,.05,bronze);rod('wing-spar',wrist,finger2,.044,.04,rust);
  }
  let tail=[0,bodyY-.02,bodyZ-.60];for(let i=1;i<=5;i++){
   const t=i/5,n=[Math.sin(time*5-t*3)*.10*t*(1-s),bodyY-.07+.30*t*t*(1-s),bodyZ-.60-t*.86],r=.25*(1-t*.87);
   rod('tail',tail,n,r,r,rust);orb('tail-joint',n,r,r,r,red);tail=n;
  }
- for(let i=0;i<5;i++){const z=bodyZ+.27-i*.22,y=bodyY+.26-(i>2?(i-2)*.025:0);rod('crest',[0,y,z],[0,y+.13*(1-.65*s),z-.07],.11,.085,bronze)}
+ for(let i=0;i<5;i++){const z=bodyZ+.27-i*.22,y=bodyY+.26-(i>2?(i-2)*.025:0);rod('crest',[0,y,z],[0,y+.13*(1-.65*s),z-.07],.11,.085,bronze);for(const side of [-1,1])orb('scale-plate',[side*.13,y-.045,z-.045],.15,.075,.17,i%2?rust:bronze)}
  return parts;
 }
 function dragosEffectPose(time,pose){

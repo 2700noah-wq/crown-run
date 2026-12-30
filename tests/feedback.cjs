@@ -18,7 +18,7 @@ const submit=()=>f.handlers.submit({preventDefault(){}});
   nodes.reportProblem.handlers.click();assert.equal(d.open,true);assert.equal(t.focused,true);
   t.value='Verbesserung';m.value='  Mehr Welten bitte  ';e.value='test@example.invalid';
   m.handlers.input();assert.equal(nodes.feedbackCount.textContent,m.value.length+' / 2000');
-  await submit();assert.equal(sent.length,1);const p=JSON.parse(sent[0].opts.body);assert.equal(p.subject,'Crown Run v0.9.6 – Verbesserung');assert.equal(p.message,'Mehr Welten bitte');assert.equal(p.email,'test@example.invalid');assert.equal(p.version,'0.9.6');assert.equal(sent[0].url,f.action);assert.equal(s.dataset.state,'success');assert.equal(m.value,'');
+  await submit();assert.equal(sent.length,1);const p=JSON.parse(sent[0].opts.body);assert.equal(p.subject,'Crown Run v1.0 – Verbesserung');assert.equal(p.message,'Mehr Welten bitte');assert.equal(p.email,'test@example.invalid');assert.equal(p.version,'1.0');assert.equal(sent[0].url,f.action);assert.equal(s.dataset.state,'success');assert.equal(m.value,'');
   m.value='Fehler am Schloss';respond=async()=>({ok:false,status:429});await submit();assert.equal(m.value,'Fehler am Schloss');assert.equal(s.dataset.state,'error');assert.equal(b.disabled,false);
   respond=async()=>{throw Error('offline')};await submit();assert.equal(m.value,'Fehler am Schloss');assert.equal(s.dataset.state,'error');
   respond=async()=>({ok:true,status:200,json:async()=>({ok:false})});await submit();assert.equal(m.value,'Fehler am Schloss');

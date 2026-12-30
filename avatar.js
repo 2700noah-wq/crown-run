@@ -10,9 +10,9 @@ function customBodyProfile(settings={}){
  forearm:.12+muscle*.10+build*.25,thigh:.21+muscle*.10+hip*.04+build*.25,calf:.18+muscle*.07+build*.15};
 }
 function customColor(value,fallback){return /^#[0-9a-f]{6}$/i.test(value||'')?[1,3,5].map(i=>parseInt(value.slice(i,i+2),16)/255):fallback}
-function customAvatarParts(pose,settings={},equip=[]){
- const p=customBodyProfile(settings),parts=[],skin=customColor(settings.skin,[.78,.60,.46]),hair=customColor(settings.hair,[.27,.14,.08]),cloth=equip.includes('armor')?[.44,.50,.53]:equip.includes('robe')?[.28,.25,.52]:[.67,.67,.59],pants=[.22,.25,.25],gold=[.87,.66,.30],leather=[.27,.17,.11],dark=cloth.map(x=>x*.63),light=cloth.map(x=>Math.min(1,x*1.12+.05));
- const orb=(tag,center,w,h,d,color)=>parts.push({tag,kind:'sphere',center,w,h,d,color}),rod=(tag,a,b,w,d,color)=>parts.push({tag,kind:'rod',a,b,w,d,color});
+function customAvatarParts(pose,settings={},equip=[],time=0){
+ const p=customBodyProfile(settings),parts=[],skin=customColor(settings.skin,[.78,.60,.46]),hair=customColor(settings.hair,[.27,.14,.08]),cloth=outfitColor(equip,[.67,.67,.59]),pants=[.22,.25,.25],gold=[.87,.66,.30],leather=[.27,.17,.11],dark=cloth.map(x=>x*.63),light=cloth.map(x=>Math.min(1,x*1.12+.05));
+ const orb=(tag,center,w,h,d,color)=>parts.push({tag,kind:'sphere',center,w,h,d,color,pitch:['pelvis','chest','shoulders','buckle','waist','upper-torso'].includes(tag)?pose.tilt:0}),rod=(tag,a,b,w,d,color)=>parts.push({tag,kind:'rod',a,b,w,d,color});
  const mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k),shift=(a,x=0,y=0,z=0)=>[a[0]+x,a[1]+y,a[2]+z];
  const axis=[0,Math.cos(pose.tilt),Math.sin(pose.tilt)],forward=[0,-Math.sin(pose.tilt),Math.cos(pose.tilt)];
  const body=(height,depth=0,x=0)=>[pose.hip[0]+x,pose.hip[1]+axis[1]*height+forward[1]*depth,pose.hip[2]+axis[2]*height+forward[2]*depth];
@@ -45,7 +45,7 @@ function customAvatarParts(pose,settings={},equip=[]){
  }
  if(settings.sex==='Männlich'&&settings.beard!=='Kein'){orb('beard',shift(pose.head,0,settings.beard==='Lang'?-.22:-.15,.13),.30,settings.beard==='Lang'?.31:.15,.20,hair)}
  if(equip.includes('crown')){orb('crown-band',shift(pose.head,0,.25,0),.48,.10,.46,gold);for(let i=0;i<7;i++){const a=i*Math.PI*2/7;orb('crown-point',shift(pose.head,Math.sin(a)*.19,.32,Math.cos(a)*.19),.08,.16,.08,gold)}}
- if(equip.includes('cape')){rod('cape',body(.52,-.24),body(-.17,-.35),p.shoulder*.85,.09,dark)}
+ if(equip.includes('cape'))parts.push(...heroCapeParts(pose,time,p.shoulder,dark));
  return parts;
 }
 function customPreviewPose(){
@@ -58,9 +58,9 @@ function paintCustomAvatar(c,parts,x,ground,scale,angle,tint=v=>v,incline=0){
  const shade=(col,k)=>tint('#'+col.map(v=>Math.max(0,Math.min(255,Math.round(v*k*255))).toString(16).padStart(2,'0')).join(''));
  const center=o=>o.kind==='panel'?o.points[0].map((_,i)=>o.points.reduce((v,p)=>v+p[i],0)/o.points.length):o.kind==='rod'?o.a.map((v,i)=>(v+o.b[i])/2):o.center;
  const sorted=parts.map((o,i)=>({o,i,z:depth(center(o))})).sort((a,b)=>a.z-b.z||a.i-b.i);
- c.save();for(const {o} of sorted){if(o.kind==='panel'){c.beginPath();o.points.forEach((p,i)=>{const a=screen(p);i?c.lineTo(...a):c.moveTo(...a)});c.closePath();c.fillStyle=shade(o.color,1.02);c.fill();c.strokeStyle=shade(o.color,.67);c.lineWidth=Math.max(.6,scale*.012);c.stroke();continue}const width=Math.hypot(o.w*cs,o.d*sn)*scale;
+ c.save();for(const {o} of sorted){if(o.kind==='panel'){c.beginPath();o.points.forEach((p,i)=>{const a=screen(p);i?c.lineTo(...a):c.moveTo(...a)});c.closePath();const a=screen(o.points[0]),b=screen(o.points[o.points.length-1]),g=c.createLinearGradient(...a,...b);g.addColorStop(0,shade(o.color,1.11));g.addColorStop(1,shade(o.color,.75));c.fillStyle=g;c.fill();if(!o.tag.startsWith('cape')){c.strokeStyle=shade(o.color,.67);c.lineWidth=Math.max(.6,scale*.012);c.stroke()}continue}const width=Math.hypot(o.w*cs,o.d*sn)*scale;
   if(o.kind==='rod'){const a=screen(o.a),b=screen(o.b);c.beginPath();c.moveTo(...a);c.lineTo(...b);c.lineCap='round';c.lineWidth=Math.max(.5,width);c.strokeStyle=shade(o.color,.63);c.stroke();c.lineWidth=Math.max(.4,width*.79);c.strokeStyle=shade(o.color,1.04);c.stroke()}
-  else{const [cx,cy]=screen(o.center),rx=Math.max(.25,width/2),ry=Math.max(.25,o.h*scale/2);const g=c.createRadialGradient(cx-rx*.32,cy-ry*.37,0,cx,cy,Math.max(rx,ry));g.addColorStop(0,shade(o.color,1.23));g.addColorStop(.63,shade(o.color,1));g.addColorStop(1,shade(o.color,.62));c.fillStyle=g;c.beginPath();c.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);c.fill()}
+  else{const [cx,cy]=screen(o.center),e=projectEllipsoidShape(o.w,o.h,o.d,o.pitch||0,angle,incline),rx=Math.max(.25,e.rx*scale),ry=Math.max(.25,e.ry*scale);const g=c.createRadialGradient(cx-rx*.32,cy-ry*.37,0,cx,cy,Math.max(rx,ry));g.addColorStop(0,shade(o.color,1.23));g.addColorStop(.63,shade(o.color,1));g.addColorStop(1,shade(o.color,.62));c.fillStyle=g;c.beginPath();c.ellipse(cx,cy,rx,ry,e.angle,0,Math.PI*2);c.fill()}
  }c.restore();
 }
 function renderCustomPreview(target,settings,equip,angle){

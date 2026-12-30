@@ -2,7 +2,7 @@ const fs=require('fs'), vm=require('vm'), assert=require('assert/strict');
 const source=fs.readFileSync(__dirname+'/../game.js','utf8');
 const node=()=>({classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},append(){},querySelector(){return node()},addEventListener(){},getContext(){return null},setPointerCapture(){}});
 const elements=new Map();const context=vm.createContext({location:new URL(process.env.CROWN_TEST_URL||'https://2700noah-wq.github.io/crown-run/'),document:{getElementById(id){if(!elements.has(id))elements.set(id,node());return elements.get(id)},querySelectorAll(){return []},createElement:node},window:{addEventListener(){}},localStorage:{getItem(){return null},setItem(){}},alert(){},performance:{now:()=>0},requestAnimationFrame(){},console});
-vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../abilities.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../rescue.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../quality.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../avatar.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../dragos.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
+vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../abilities.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../rescue.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../quality.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../polish.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../avatar.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../dragos.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
 function m(exp,actual){assert.ok(Math.abs(exp-actual)<0.02,`expected ${exp}, got ${actual}`)}
 check('start / menu / restart reset',()=>{run('start(); distance=100; die();');assert.equal(run('mode'),'dead');run('start()');assert.equal(run('mode'),'run');assert.equal(run('distance'),0);run('menu()');assert.equal(run('mode'),'menu')});
 check('10 -> 12 -> 14.4 m/s, no obstacle/boost',()=>{run('start(); nextGroup=100000; objects=[];');const a=run('speed');run('for(let i=0;i<140;i++)update(.05)');const b=run('speed');run('for(let i=0;i<140;i++)update(.05)');const c=run('speed');m(10,a);m(12,b);m(14.4,c);return [a,b,c]});
@@ -302,5 +302,41 @@ check('power spawns maintain progression cooldown and never overlap adjacent obs
  run('start();stage=7;speed=40;nextGroup=1e6;let qaAt=40;for(let i=0;i<100;i++){qaAt=addGroup(qaAt);branch=null}');
  const powers=run('objects.filter(o=>o.kind==="power")');assert.ok(powers.length>3);
  for(let i=1;i<powers.length;i++)assert.ok(powers[i].at-powers[i-1].at>=40*4.2-.01);
+});
+check('1.0 graphics presets preserve simulation and dynamically reduce resolution for slow frames',()=>{
+ assert.deepEqual(JSON.parse(run('JSON.stringify(normalizeGraphics({quality:"broken",effects:false}))')),{quality:'auto',effects:false});
+ run('setGraphicsPrefs({quality:"auto",effects:true});for(let i=0;i<700;i++)observeFrame(42,true)');assert.ok(run('adaptiveFactor')<.9);
+ const lo=run('graphicsResolution(1080,2400,3)');run('for(let i=0;i<1200;i++)observeFrame(13,true)');assert.ok(run('graphicsResolution(1080,2400,3)')>lo);
+ run('setGraphicsPrefs({quality:"smooth",effects:false})');assert.equal(run('graphicsParticleCount()'),0);assert.ok(run('graphicsDetail()')<1);run('setGraphicsPrefs({quality:"auto",effects:true})');assert.equal(run('adaptiveFactor'),1);
+});
+check('1.0 lighting covers all environments, bevel normals and weather vertices are finite',()=>{
+ assert.deepEqual(Array.from(run('Object.keys(zoneLight).sort()')),Array.from(run('Object.keys(worldArt).sort()')));
+ const verts=run('bevelGeometry()');assert.ok(verts.length>=600&&verts.length%18===0&&verts.every(Number.isFinite));
+ for(let i=3;i<verts.length;i+=6)m(1,Math.hypot(verts[i],verts[i+1],verts[i+2]));
+ for(const type of run('Object.keys(worldArt)')){const a=run('motesVertices(atmosphericMotes("'+type+'",1,450,48))');assert.equal(a.length,48*36);assert.ok(a.every(Number.isFinite))}
+});
+check('1.0 cloth panels stay above ground and responsive ellipses maintain positive dimensions',()=>{
+ for(const pose of ['customPreviewPose()','runnerPose(0,0,0)','runnerPose(.15,.4,0)','runnerPose(.2,0,.42)']){
+  const panels=run('heroCapeParts('+pose+',.5,.65,[.6,.2,.2])');
+  assert.ok(panels.length>=30);for(const q of panels){assert.ok(q.points.flat().every(Number.isFinite));assert.ok(q.points.every(p=>p[1]>=.15))}
+ }
+ for(const pitch of [-1.1,0,.8])for(const angle of [0,Math.PI/2,Math.PI]){
+   const e=run('projectEllipsoidShape(.6,.4,.7,'+pitch+','+angle+',.3)');assert.ok(e.rx>0&&e.ry>0&&Number.isFinite(e.angle))
+ }
+});
+check('legacy save migration preserves unlocks, record and selection; corrupt values cannot poison the wallet',()=>{
+ const old=run('normalizeCrownSave({hearts:1234,best:1900,owned:["princess","dragos"],selected:"dragos",clothes:["cape","robe"],equip:["cape","robe"],custom:{hip:83}},defaults)');
+ assert.equal(old.hearts,1234);assert.equal(old.best,1900);assert.equal(old.selected,'dragos');assert.ok(old.owned.includes('dragos')&&old.owned.includes('prince'));assert.equal(old.custom.hip,83);assert.equal(old.stats.furthestZone,2);
+ const bad=run('normalizeCrownSave({hearts:"NaN",best:-4,owned:null,selected:"bad",equip:{}},defaults)');assert.equal(bad.hearts,0);assert.equal(bad.best,0);assert.equal(bad.selected,'princess');
+});
+check('run stats record completed runs only; practice never changes persistent stats',()=>{
+ run('start();save.stats={runs:2,meters:180,furthestZone:1};distance=1000;stage=2;die()');
+ assert.deepEqual(JSON.parse(run('JSON.stringify(save.stats)')),{runs:3,meters:1180,furthestZone:2});
+ run('$("challengeDemo").onclick();die()');assert.equal(run('save.stats.runs'),3);assert.equal(run('page'),'updates');
+ assert.equal(run('zoneProgress(7,100)'),100);m(50,run('zoneProgress(3,400)'));
+});
+check('swipe threshold and direction are unambiguous and outfit types are mutually exclusive',()=>{
+ assert.equal(run('gestureDirection(2,2)'),null);assert.deepEqual(Array.from(run('gestureDirection(-28,3)')),[-1,0]);assert.deepEqual(Array.from(run('gestureDirection(3,-30)')),[0,-1]);
+ assert.deepEqual(Array.from(run('toggleEquipment(["cape","armor"],"robe")')),['cape','robe']);assert.deepEqual(Array.from(run('toggleEquipment(["cape","robe"],"robe")')),['cape']);
 });
 console.log(JSON.stringify(tests,null,2));if(tests.some(t=>!t.pass))process.exitCode=1;
