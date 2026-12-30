@@ -17,4 +17,19 @@ check('jump arcs through apex and returns to ground with bent knees',()=>{let p=
 check('slide entry and exit interpolate into running',()=>{for(const t of [.85,.001,0])assert.ok(run('runnerPose(0,0,'+t+').sliding')<.001);m(1,run('runnerPose(0,0,.42).sliding'));});
 check('all eleven power-ups have individual art and complete nondegenerate 3D meshes',()=>{let ids=run('powers.map(p=>p[0])');assert.equal(ids.length,11);assert.deepEqual(Array.from(run('Object.keys(powerArt)')),Array.from(ids));assert.equal(run('new Set(Object.values(powerArt).map(a=>JSON.stringify(a.shapes[0].points))).size'),11);let count=run('Object.keys(buildPowerMeshes(v=>{if(!v.every(Number.isFinite)||v.length%18)throw Error("bad mesh");return v.length})).length');assert.ok(count>=11&&count<100);return count});
 check('gold and crystal skins retain each artifact shape',()=>{for(const id of run('Object.keys(powerArt)')){assert.notEqual(run('powerColor("'+id+'",0,"Gold")'),run('powerColor("'+id+'",0,"Kristall")'));assert.ok(run('powerMaterialGroups["'+id+'"].length')<10)}});
+check('book rescue animates entrance and exit without pausing simulation',()=>{
+  run('start();nextGroup=1e6;speed=15;objects=[{kind:"ob",at:12,l:lane,ob:["Kistenstapel","side"]}];activate("book")');
+  let preview=false,hidden=false,exit=false,seen=false,keep=false,prev=0;
+  for(let i=0;i<130;i++){run('update(.025)');assert.equal(run('mode'),'run');assert.ok(run('distance')>prev);prev=run('distance');if(run('portalPreview()'))preview=true;if(run('!!portal')){seen=true;assert.equal(run('active.book'),undefined);if(run('runnerVisibility()')<.05)hidden=true;if(run('portalVisuals().some(v=>v.at===portal.exit&&v.open>.5)'))exit=true;if(run('objects.includes(portal.obstacle)'))keep=true}}
+  assert.ok(preview&&seen&&hidden&&exit&&keep);assert.equal(run('portal'),null);m(1,run('runnerVisibility()'))
+});
+check('long gaps and high speeds have an exit after the far edge',()=>{
+  for(const speed of [10,25,40]){run('start();stage=7;nextGroup=1e6;speed='+speed+';objects=[{kind:"ob",at:18,l:lane,ob:["Abgrund","side","gap"]}];activate("phoenix")');
+    let entered=false,emerged=false,hidden=false;
+    for(let i=0;i<180;i++){run('update(.025)');assert.equal(run('mode'),'run');if(run('!!portal')){entered=true;assert.ok(run('portal.entry<14.5&&portal.exit>21.5'));assert.equal(run('active.phoenix'),undefined);if(run('runnerVisibility()')<.05)hidden=true}else if(entered)emerged=true}
+    assert.ok(entered&&hidden&&emerged)}
+});
+check('dodging a hazard does not consume book; ordinary collisions still end run',()=>{run('start();nextGroup=1e6;objects=[{kind:"ob",at:8,l:lane,ob:["Kiste","jump"]}];activate("book"); input(1,0);for(let i=0;i<22;i++)update(.05)');assert.ok(run('active.book>0'));assert.equal(run('portal'),null);run('start();nextGroup=1e6;objects=[{kind:"ob",at:8,l:lane,ob:["Kistenstapel","side"]}];for(let i=0;i<22;i++)update(.05)');assert.equal(run('mode'),'dead')});
+check('manual pause still works and demo does not modify persistent rewards or records',()=>{run('$("portalDemo").onclick();save.hearts=20;save.best=30; $("pause").onclick()');assert.equal(run('mode'),'pause');const d=run('distance');run('update(.05)');assert.equal(run('distance'),d);run('resume();for(let i=0;i<150;i++)update(.05)');assert.equal(run('mode'),'menu');assert.equal(run('save.hearts'),20);assert.equal(run('save.best'),30);assert.equal(run('page'),'updates');assert.equal(run('portal'),null)});
+check('update blog contains clean version labels',()=>{const html=fs.readFileSync(__dirname+'/../index.html','utf8');assert.ok(html.includes('v0.5</small>'));assert.ok(!/v0\.[0-9]+ TEST/.test(html))});
 console.log(JSON.stringify(tests,null,2));if(tests.some(t=>!t.pass))process.exitCode=1;
