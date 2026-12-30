@@ -16,6 +16,24 @@ function renderFallback(t){
   for(let j=15;j>=0;j--){let d=j*9-(local%9);if(d<0)continue;for(let side of [-1,1]){let [x,y,k]=project(side*(lanes*1.05+2.4+(j%3)),d);scenery(x,y,k,j)}}
   for(const o of [...objects].sort((a,b)=>b.at-a.at)){let d=o.at-local+1;if(d<0||d>145)continue;let [x,y,k]=project(laneX(o.l),d),s=laneW*k*.78;
     if(o.kind==='heart'){c.fillStyle='#ec5874';c.font=`bold ${Math.max(8,s*.54)}px sans-serif`;c.textAlign='center';c.fillText('♥',x,y-s*.46)}else if(o.kind==='power'){c.save();c.translate(x,y-s*.55);c.rotate(t*1.4);c.shadowBlur=10*k;c.shadowColor='#9ce7ff';c.fillStyle='#8cddff';c.fillRect(-s*.23,-s*.23,s*.46,s*.46);c.restore()}else {let [name,how,gap]=o.ob;if(gap){ellipse(x,y-s*.06,s*.48,s*.14,'#182125');continue}if(how==='slide'){c.fillStyle='#694932';c.fillRect(x-s*.49,y-s*.9,s*.98,s*.22);c.fillRect(x-s*.48,y-s*.75,s*.1,s*.75);c.fillRect(x+s*.38,y-s*.75,s*.1,s*.75)}else{let tall=how==='side'?1.1:.48;c.fillStyle='#352b25';c.fillRect(x-s*.49,y-s*tall,s*.98,s*tall);c.fillStyle='#99734e';c.fillRect(x-s*.44,y-s*tall,s*.88,s*tall*.8);c.strokeStyle='#c29e70';c.lineWidth=Math.max(1,s*.03);c.strokeRect(x-s*.40,y-s*tall*.92,s*.80,s*tall*.72)}}}
-  if(mode==='menu')return;let [x,y]=project(px,0),scale=Math.min(w*.16,h*.15),jumpY=jump>0?Math.sin((.8-jump)/.8*Math.PI)*scale*1.25:0,crouch=slide>0?.55:1;y=h*.88-jumpY;ellipse(x,h*.90,scale*.36,scale*.09,'#0005');let color=save.selected==='princess'?'#a83752':save.selected==='prince'?'#8f292b':'#59427b';
-  for(let side of [-1,1]){c.fillStyle='#322b2f';c.fillRect(x+side*scale*.14-scale*.055,y-scale*.28*crouch,scale*.11,scale*.26+Math.sin(t*13+side)*scale*.04)}poly([[x-scale*.18,y-scale*.58*crouch],[x+scale*.18,y-scale*.58*crouch],[x+scale*.31,y-scale*.2*crouch],[x-scale*.31,y-scale*.2*crouch]],color);ellipse(x,y-scale*.69*crouch,scale*.18,scale*.20,'#d3a17b');ellipse(x,y-scale*.75*crouch,scale*.19,scale*.14,'#5b3928');c.fillStyle='#edc878';c.fillRect(x-scale*.16,y-scale*.92*crouch,scale*.32,scale*.07);for(let j=-1;j<2;j++)poly([[x+j*scale*.10-scale*.04,y-scale*.92*crouch],[x+j*scale*.10,y-scale*1.02*crouch],[x+j*scale*.10+scale*.04,y-scale*.92*crouch]],'#f7d68e');
+  if(mode==='menu')return;
+  const pose=runnerPose(sim,jump,slide), [x]=project(px,0), scale=Math.min(w*.16,h*.15)*.52, ground=h*.90;
+  // Oblique projection makes the forward legs and reclined torso readable from behind.
+  const screen=p=>[x+(p[0]+p[2]*.26)*scale,ground-(p[1]+p[2]*.36)*scale];
+  const color=save.selected==='princess'?'#a83752':save.selected==='prince'?'#8f292b':'#59427b', skin='#d3a17b', pants='#352c32';
+  const limb=(a,b,width,col)=>{a=screen(a);b=screen(b);c.strokeStyle=col;c.lineWidth=scale*width;c.lineCap='round';c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()};
+  const oval=(p,rx,ry,col)=>ellipse(...screen(p),scale*rx,scale*ry,col);
+  ellipse(x,ground,scale*(.48-.12*pose.air),scale*.13,'#0005');
+  if(pose.sliding>.25){for(let i=0;i<8;i++){const f=(sim*5+i/8)%1;c.globalAlpha=(1-f)*.45;ellipse(x+Math.sin(i*2.7)*scale*(.3+f*.4)-f*scale*.14,ground+f*scale*.30,scale*(.10+f*.18),scale*(.04+f*.06),'#dfc39b')}c.globalAlpha=1}
+  for(const leg of pose.legs){limb(leg.hip,leg.knee,.24,pants);limb(leg.knee,leg.ankle,.20,pants);limb(leg.ankle,[leg.ankle[0],leg.ankle[1],leg.ankle[2]+.22],.23,'#5a3d2c')}
+  for(const arm of pose.arms){limb(arm.root,arm.elbow,.20,color);limb(arm.elbow,arm.hand,.15,skin);oval(arm.hand,.09,.09,skin)}
+  limb(pose.hip,pose.shoulder,.57,color);oval(pose.hip,.28,.15,color);
+  if(save.selected==='princess'){const hem=[0,Math.max(.14,pose.hip[1]-.25*Math.cos(pose.tilt)),pose.hip[2]-.25*Math.sin(pose.tilt)];limb(hem,pose.hip,.71,color);limb([-.24,hem[1],hem[2]],[.24,hem[1],hem[2]],.075,'#e1ba65')}
+  const belt=[0,pose.hip[1]+.12*Math.cos(pose.tilt),pose.hip[2]+.12*Math.sin(pose.tilt)];
+  limb([-.25,belt[1],belt[2]],[.25,belt[1],belt[2]],.075,'#d7ad60');
+  limb(pose.shoulder,pose.neck,.19,skin);oval(pose.head,.23,.27,skin);oval([0,pose.head[1]+.09,pose.head[2]-.05],.245,.19,'#5b3928');
+  if(save.selected==='princess'||save.selected==='prince'||save.equip.includes('crown')){
+    const [hx,hy]=screen([0,pose.head[1]+.28,pose.head[2]]);c.fillStyle='#edc878';c.fillRect(hx-scale*.19,hy,scale*.38,scale*.08);
+    for(let j=-1;j<2;j++)poly([[hx+j*scale*.12-scale*.05,hy],[hx+j*scale*.12,hy-scale*.13],[hx+j*scale*.12+scale*.05,hy]],'#f7d68e')
+  }
 }
