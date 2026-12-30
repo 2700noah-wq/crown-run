@@ -1,7 +1,7 @@
 const fs=require('fs'), vm=require('vm'), assert=require('assert/strict');
 const source=fs.readFileSync(__dirname+'/../game.js','utf8');
 const node=()=>({classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},append(){},querySelector(){return node()},addEventListener(){},getContext(){return null},setPointerCapture(){}});
-const elements=new Map();const context=vm.createContext({document:{getElementById(id){if(!elements.has(id))elements.set(id,node());return elements.get(id)},querySelectorAll(){return []},createElement:node},window:{addEventListener(){}},localStorage:{getItem(){return null},setItem(){}},alert(){},performance:{now:()=>0},requestAnimationFrame(){},console});
+const elements=new Map();const context=vm.createContext({location:new URL(process.env.CROWN_TEST_URL||'https://2700noah-wq.github.io/crown-run/'),document:{getElementById(id){if(!elements.has(id))elements.set(id,node());return elements.get(id)},querySelectorAll(){return []},createElement:node},window:{addEventListener(){}},localStorage:{getItem(){return null},setItem(){}},alert(){},performance:{now:()=>0},requestAnimationFrame(){},console});
 vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../abilities.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../rescue.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../quality.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
 function m(exp,actual){assert.ok(Math.abs(exp-actual)<0.02,`expected ${exp}, got ${actual}`)}
 check('start / menu / restart reset',()=>{run('start(); distance=100; die();');assert.equal(run('mode'),'dead');run('start()');assert.equal(run('mode'),'run');assert.equal(run('distance'),0);run('menu()');assert.equal(run('mode'),'menu')});
@@ -209,5 +209,16 @@ check('quality theme matches each existing zone, stable scenery seeds and bounde
 check('quality upgrade retains exact v0.9.1 durations, lanes and rescue rules',()=>{
  assert.deepEqual(JSON.parse(run('JSON.stringify(abilityDurations)')),{book:3.5,magnet:5,rose:5,time:3.5,phoenix:6,dragon:4,frost:4,ghost:3.5,vines:4,rift:5});
  assert.equal(run('boltDistance'),100);assert.equal(run('lanes'),3);assert.equal(run('rebirthLength'),1.85);
+});
+check('unlimited hearts are scoped to Crown Run raw.githack previews; actual wallet remains finite',()=>{
+ const urls=['https://raw.githack.com/2700noah-wq/crown-run/test/index.html','https://raw.githack.com/2700noah-wq/crown-run/0160a4505ba448cd2bf0208ec6eddbef78ccc16a/index.html','https://2700noah-wq.github.io/crown-run/','https://raw.githack.com/2700noah-wq/crown-run/main/index.html','https://raw.githack.com/other/crown-run/test/index.html'];
+ context.previewUrls=urls.map(s=>new URL(s));assert.deepEqual(Array.from(run('previewUrls.map(isPreviewLocation)')),[true,true,false,false,false]);delete context.previewUrls;
+ run('save.hearts=0;save.owned=["princess","prince"];save.clothes=[];persist();buy("custom",3000,save.owned);buy("bookGold",350,save.owned);buy("cape",250,save.clothes)');
+ const test=run('unlimitedHearts');
+ assert.equal(run('save.owned.includes("custom")'),test);assert.equal(run('save.owned.includes("bookGold")'),test);assert.equal(run('save.clothes.includes("cape")'),test);assert.equal(run('save.hearts'),0);
+ assert.equal(run('canAfford(999999)'),test);
+ assert.equal(elements.get('wallet').textContent,test?'♥ ∞':'♥ 0');
+ run('save.hearts=400;buy("bookKristall",350,save.owned);buy("bookKristall",350,save.owned)');
+ assert.equal(run('save.hearts'),test?400:50);assert.equal(run('save.owned.filter(x=>x==="bookKristall").length'),1);
 });
 console.log(JSON.stringify(tests,null,2));if(tests.some(t=>!t.pass))process.exitCode=1;
