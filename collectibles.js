@@ -11,8 +11,8 @@ function buildHeartMeshes(create){
 }
 function pickupColor(kind,id,variant=''){return kind==='heart'?heartTint():powerColor(id,2,variant)}
 function pickupIdle(o,t){
- const a=t*3.1+o.at*.29+o.l*.7;
- return {y:(o.kind==='heart'?.86:1.15)+Math.sin(a)*.10, pulse:1+Math.sin(a)*.045, yaw:Math.sin(a*.67)*.32};
+ const a=t*3.1+o.at*.29+o.l*.7,ride=iceRamp?.l===o.l?iceRampHeight(iceRamp,o.at):0;
+ return {y:ride+(o.kind==='heart'?.86:1.15)+Math.sin(a)*.10, pulse:1+Math.sin(a)*.045, yaw:Math.sin(a*.67)*.32};
 }
 function pickupContact(o,prev,now,prevX,nowX,magnet=false){
  if(now<o.at-pickupWindow.front||prev>o.at+pickupWindow.back)return Infinity;
