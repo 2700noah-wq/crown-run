@@ -22,17 +22,38 @@ function isPreviewLocation(loc){return !!loc&&loc.protocol==='https:'&&loc.hostn
 const unlimitedHearts=isPreviewLocation(typeof location==='undefined'?null:location);
 const canAfford=cost=>unlimitedHearts||save.hearts>=cost;
 let save;try{save={...defaults,...JSON.parse(localStorage.getItem('crown-run-v1')||'{}')}}catch{save={...defaults}};save.custom={...defaults.custom,...save.custom};function persist(){localStorage.setItem('crown-run-v1',JSON.stringify(save));$('wallet').textContent='♥ '+(unlimitedHearts?'∞':save.hearts)}
-function buy(id,cost,list){if(list.includes(id)||!canAfford(cost))return;if(!unlimitedHearts)save.hearts-=cost;list.push(id);persist();drawMenu()}
+function buy(id,cost,list,title='',visual=''){if(list.includes(id)||!canAfford(cost))return false;if(!unlimitedHearts)save.hearts-=cost;list.push(id);persist();drawMenu();if(title)celebratePurchase(title,visual);return true}
+function celebratePurchase(title,visual){sound('power');const notice=$('purchaseNotice');notice.classList.remove('purchase-show');notice.innerHTML='<div class="purchase-medallion">'+visual+'</div><div class="purchase-text"><strong>Freigeschaltet</strong><span></span></div><div class="purchase-rays" aria-hidden="true"></div>';notice.querySelector('.purchase-text span').textContent=title;void notice.offsetWidth;notice.classList.add('purchase-show');notice.onanimationend=e=>{if(e.target===notice)notice.classList.remove('purchase-show')}}
 let page='home',shopTab='Charaktere',invTab='Charaktere';
 function showPage(p){sound('click');page=p;document.querySelectorAll('.page').forEach(e=>e.classList.toggle('hidden',e.id!==p));document.querySelectorAll('nav button').forEach(e=>e.classList.toggle('active',e.dataset.page===p));drawMenu()}
 document.querySelectorAll('nav button').forEach(e=>e.onclick=()=>showPage(e.dataset.page));
-function tile(container,title,desc,visual,button,action,disabled=false){const e=document.createElement('div');e.className='item';e.innerHTML=visual+'<h3>'+title+'</h3><small>'+desc+'</small><button '+(disabled?'disabled':'')+'>'+button+'</button>';e.querySelector('button').onclick=action;container.append(e)}
+function tile(container,title,desc,visual,button,action,disabled=false,extra=null){const e=document.createElement('div');e.className='item';e.innerHTML=visual+'<h3>'+title+'</h3><small>'+desc+'</small><button '+(disabled?'disabled':'')+'>'+button+'</button>';e.querySelector('button').onclick=action;if(extra){const b=document.createElement('button');b.textContent=extra[0];b.className='custom-edit-button';b.onclick=extra[1];e.append(b)}container.append(e)}
 function tabs(el,active,fn){el.innerHTML='';for(const s of ['Charaktere','Power-up-Skins','Kleidung & Accessoires']){let b=document.createElement('button');b.textContent=s;b.classList.toggle('active',s===active);b.onclick=()=>fn(s);el.append(b)}}
 function drawMenu(){persist();for(const isShop of [true,false]){let tab=isShop?shopTab:invTab,el=$(isShop?'shopItems':'invItems');el.innerHTML='';tabs($(isShop?'shopTabs':'invTabs'),tab,s=>{if(isShop)shopTab=s;else invTab=s;drawMenu()});
-if(tab==='Charaktere')for(const [id,n,c,img,x] of chars){let owned=save.owned.includes(id);if(!isShop&&!owned)continue;let visual=img?'<div class="portrait" style="background-image:url(assets/'+img+'.webp);background-size:auto 100%;background-position:'+x+'% center"></div>':'<div class="token">♙</div>';tile(el,n,c?c+' Herzen':'Kostenlos',visual,isShop&&!owned?'Kaufen':save.selected===id?'Ausgewählt':'Auswählen',()=>{if(!owned)buy(id,c,save.owned);else{save.selected=id;persist();drawMenu()}},!owned&&!canAfford(c))}
-if(tab==='Power-up-Skins')for(const [id,n,icon] of powers){for(const variant of ['Gold','Kristall']){let key=id+variant,owned=save.owned.includes(key);if(!isShop&&!owned)continue;tile(el,n+' · '+variant,'350 Herzen · kosmetisch','<div class="token power-token">'+(powerIconMarkup(id,variant)||icon)+'</div>',!owned?'Kaufen':save.skins[id]===variant?'Aktiv':'Ausrüsten',()=>{if(!owned)buy(key,350,save.owned);else{save.skins[id]=variant;persist();drawMenu()}},!owned&&!canAfford(350))}}
-if(tab==='Kleidung & Accessoires')for(const [id,n,c] of clothing){let owned=save.clothes.includes(id);if(!isShop&&!owned)continue;tile(el,n,c+' Herzen','<div class="token">♜</div>',!owned?'Kaufen':save.equip.includes(id)?'Ablegen':'Anlegen',()=>{if(!owned)buy(id,c,save.clothes);else{save.equip=save.equip.includes(id)?save.equip.filter(x=>x!==id):[...save.equip,id];persist();drawMenu()}},!owned&&!canAfford(c))}
-}let ed=$('editor');ed.classList.toggle('hidden',!(save.selected==='custom'&&invTab==='Charaktere'));ed.innerHTML='<h3>Charakter anpassen</h3>';const fields=[['sex','Körpervariante',['Weiblich','Männlich']],['skin','Hautfarbe','color'],['hair','Haarfarbe','color'],['style','Frisur',['Kahl','Kurz','Lang','Zopf']],['beard','Bart',['Kein','Kurz','Lang']],['body','Körperbau',['Bodybuilder','Gymfreak','Shredded','Durchtrainiert','Dünn']],['muscle','Muskulatur','range'],['chest','Brustgröße','range'],['hip','Hüftgröße','range'],['seat','Gesäßgröße','range']];for(const [k,n,kind] of fields){if(k==='body'&&save.custom.sex!=='Männlich')continue;let l=document.createElement('label');l.textContent=n;let i=document.createElement(Array.isArray(kind)?'select':'input');if(Array.isArray(kind))for(const s of kind){let o=document.createElement('option');o.textContent=s;i.append(o)}else{i.type=kind;i.min=0;i.max=100}i.value=save.custom[k];i.onchange=()=>{save.custom[k]=i.value;persist();if(k==='sex')drawMenu()};l.append(i);ed.append(l)}}
+if(tab==='Charaktere')for(const [id,n,c,img,x] of chars){let owned=save.owned.includes(id);if(!isShop&&!owned)continue;let visual=img?'<div class="portrait" style="background-image:url(assets/'+img+'.webp);background-size:auto 100%;background-position:'+x+'% center"></div>':'<div class="token">♙</div>';tile(el,n,c?c+' Herzen':'Kostenlos',visual,isShop&&!owned?'Kaufen':save.selected===id?'Ausgewählt':'Auswählen',()=>{if(!owned)buy(id,c,save.owned,n,visual);else{save.selected=id;persist();drawMenu()}},!owned&&!canAfford(c),!isShop&&id==='custom'&&owned?['Anpassen',openCharacterEditor]:null)}
+if(tab==='Power-up-Skins')for(const [id,n,icon] of powers){for(const variant of ['Gold','Kristall']){let key=id+variant,owned=save.owned.includes(key);if(!isShop&&!owned)continue;tile(el,n+' · '+variant,'350 Herzen · kosmetisch','<div class="token power-token">'+(powerIconMarkup(id,variant)||icon)+'</div>',!owned?'Kaufen':save.skins[id]===variant?'Aktiv':'Ausrüsten',()=>{if(!owned)buy(key,350,save.owned,n+' · '+variant,'<div class="token power-token">'+(powerIconMarkup(id,variant)||icon)+'</div>');else{save.skins[id]=variant;persist();drawMenu()}},!owned&&!canAfford(350))}}
+if(tab==='Kleidung & Accessoires')for(const [id,n,c] of clothing){let owned=save.clothes.includes(id);if(!isShop&&!owned)continue;tile(el,n,c+' Herzen','<div class="token">♜</div>',!owned?'Kaufen':save.equip.includes(id)?'Ablegen':'Anlegen',()=>{if(!owned)buy(id,c,save.clothes,n,'<div class="token">♜</div>');else{save.equip=save.equip.includes(id)?save.equip.filter(x=>x!==id):[...save.equip,id];persist();drawMenu()}},!owned&&!canAfford(c))}
+}}
+function openCharacterEditor(){
+ if(!save.owned.includes('custom'))return;
+ const dialog=$('characterEditor'),fields=$('characterFields'),preview=$('characterPreview'),angle=$('characterAngle');
+ fields.innerHTML='';angle.value=25;
+ const definitions=[['sex','Körpervariante',['Weiblich','Männlich']],['skin','Hautfarbe','color'],['hair','Haarfarbe','color'],['style','Frisur',['Kahl','Kurz','Lang','Zopf']],['beard','Bart',['Kein','Kurz','Lang']],['body','Körperbau',['Bodybuilder','Gymfreak','Shredded','Durchtrainiert','Dünn']],['muscle','Muskulatur','range'],['chest','Brustgröße','range'],['hip','Hüftgröße','range'],['seat','Gesäßgröße','range']];
+ const update=()=>renderCustomPreview(preview,save.custom,save.equip,Number(angle.value)*Math.PI/180);
+ const build=()=>{fields.innerHTML='';for(const [key,name,kind] of definitions){
+  if((key==='body'||key==='beard')&&save.custom.sex!=='Männlich')continue;
+  const label=document.createElement('label'),heading=document.createElement('span'),control=document.createElement(Array.isArray(kind)?'select':'input');heading.textContent=name;label.append(heading);control.id='custom-'+key;label.htmlFor=control.id;
+  if(Array.isArray(kind)){for(const value of kind){const option=document.createElement('option');option.value=value;option.textContent=value;control.append(option)}}else{control.type=kind;if(kind==='range'){control.min=0;control.max=100;control.step=1}}
+  control.value=save.custom[key];label.append(control);let valueLabel;
+  if(kind==='range'){valueLabel=document.createElement('output');valueLabel.textContent=control.value+' %';label.append(valueLabel)}
+  control.addEventListener('input',()=>{save.custom[key]=kind==='range'?Number(control.value):control.value;if(valueLabel)valueLabel.textContent=control.value+' %';persist();if(key==='sex')build();update()});
+  fields.append(label);
+ }};
+ angle.oninput=update;for(const b of dialog.querySelectorAll('[data-angle]'))b.onclick=()=>{angle.value=b.dataset.angle;update()};
+ $('characterClose').onclick=()=>dialog.close();$('characterDone').onclick=()=>dialog.close();dialog.onclose=()=>drawMenu();
+ build();dialog.showModal();update();
+}
+
 drawMenu();
 const powerGallery=$('powerGallery');if(powerGallery)for(const [id,name,icon] of powers){const item=document.createElement('div');item.className='power-gallery-item';item.innerHTML=(powerIconMarkup(id)||icon)+'<span>'+name+'</span>';powerGallery.append(item)}
 const lanes=3; // Fixed left, middle and right tracks in every world.
@@ -304,12 +325,20 @@ function player(t){
   const skin=id==='witch'?[.39,.47,.56]:id==='custom'?rgb(save.custom.skin):[.77,.57,.45];
   const hair=id==='witch'||id==='court'?[.65,.62,.58]:id==='custom'?rgb(save.custom.hair):[.23,.12,.07];
   const cloth=id==='princess'?[.76,.22,.35]:id==='prince'?[.52,.07,.08]:id==='witch'?[.25,.12,.32]:id==='court'?[.14,.28,.18]:save.equip.includes('robe')?[.26,.24,.53]:save.equip.includes('armor')?[.45,.49,.5]:[.86,.86,.84];
-  const w=id==='custom'?.45+Number(save.custom.muscle)*.003:.62, gold=[.86,.65,.28], pants=[.19,.15,.13];
+  const w=.62, gold=[.86,.65,.28], pants=[.19,.15,.13];
   const yaw=pose.sliding*.14, world=p=>[px+Math.cos(yaw)*p[0]+Math.sin(yaw)*p[2],p[1],4-Math.sin(yaw)*p[0]+Math.cos(yaw)*p[2]];
   const orb=(p,sx,sy,sz,col)=>ball(...world(p),sx,sy,sz,col,yaw);
   const rod=(a,b,width,depth,col,type='cyl')=>{a=world(a);b=world(b);const d=b.map((v,i)=>v-a[i]),len=Math.hypot(...d);if(len<.001)return;const rot=Math.atan2(d[0],d[2]),pitch=Math.atan2(Math.hypot(d[0],d[2]),d[1]);draw(type,...a.map((v,i)=>(v+b[i])/2),width,len+.04,depth,col,rot,pitch)};
   qualityShadow(px,.04+currentRampHeight(),4,1.45*(1+.2*pose.air),1.25,.64*(1-.38*pose.air));
   if(pose.sliding>.25){for(let i=0;i<7;i++){const f=(sim*5+i/7)%1;ball(px+Math.sin(i*2.7)*(.22+f*.42),.08+f*.12,3.8-f*1.6,.12+f*.21,.055+f*.09,.15+f*.16,[.69,.55,.37])}}
+  if(id==='custom'){
+    for(const part of customAvatarParts(pose,save.custom,save.equip)){
+      if(part.kind==='rod')rod(part.a,part.b,part.w,part.d,part.color);
+      else {const torso=['pelvis','chest','shoulders','buckle'].includes(part.tag);ball(...world(part.center),part.w,part.h,part.d,part.color,yaw,torso?pose.tilt:0)}
+    }
+    if(invul>0)for(let i=0;i<8;i++)ball(px+Math.cos(sim*2+i*.785)*.75,pose.hip[1]+Math.sin(sim+i)*.2,4+Math.sin(sim*2+i*.785)*.75,.10,.10,.10,[.48,.63,1]);
+    return;
+  }
   for(const leg of pose.legs){rod(leg.hip,leg.knee,.25,.25,pants);orb(leg.knee,.25,.25,.25,pants);rod(leg.knee,leg.ankle,.22,.22,pants);const p=leg.ankle;box(...world([p[0],p[1],p[2]+.09]),.27,.20,.40,[.25,.14,.08],yaw)}
   rod(pose.hip,pose.shoulder,w,.46,cloth);orb(pose.hip,w,.30,.48,cloth);
   for(const a of pose.arms){orb(a.root,.30,.22,.28,[.82,.64,.33]);orb(a.root,.25,.19,.26,cloth);}
