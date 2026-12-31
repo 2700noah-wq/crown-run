@@ -1,7 +1,7 @@
 /* Optional real Canvas smoke test: node tests/render-smoke.cjs
    Requires @napi-rs/canvas from the developer environment. No player data accessed. */
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
-const {createCanvas}=require('@napi-rs/canvas');
+const {createCanvas,loadImage}=require('@napi-rs/canvas');
 const root=__dirname+'/..', elements=new Map(),W=390,H=720;
 function el(tag='div'){
  if(tag==='canvas'){
@@ -14,7 +14,7 @@ function el(tag='div'){
 }
 const world=el('canvas');elements.set('world',world);
 const context=vm.createContext({document:{getElementById(id){if(!elements.has(id))elements.set(id,el());return elements.get(id)},querySelectorAll(){return []},createElement:el},window:{devicePixelRatio:1,addEventListener(){}},devicePixelRatio:1,localStorage:{getItem(){return null},setItem(){}},performance:{now:()=>0},requestAnimationFrame(){},location:new URL('https://raw.githack.com/2700noah-wq/crown-run/test/index.html'),console});
-for(const f of ['powerups.js','graphics.js','collectibles.js','abilities.js','rescue.js','quality.js','polish.js','journey.js','visuals.js','avatar.js','dragos.js','game.js'])vm.runInContext(fs.readFileSync(root+'/'+f,'utf8'),context,{filename:f});
+for(const f of ['powerups.js','graphics.js','collectibles.js','abilities.js','rescue.js','quality.js','polish.js','journey.js','visuals.js','avatar.js','dragos.js','gate-scene.js','game.js'])vm.runInContext(fs.readFileSync(root+'/'+f,'utf8'),context,{filename:f});
 const run=code=>vm.runInContext(code,context);
 const grid=createCanvas(W*3,H*3),g=grid.getContext('2d');
 for(let zone=0;zone<9;zone++){
@@ -37,3 +37,15 @@ for(let i=0;i<4;i++){
 }
 if(process.env.CROWN_FIRE_IMAGE)fs.writeFileSync(process.env.CROWN_FIRE_IMAGE,fireGrid.toBuffer('image/png'));
 console.log('Real Canvas: ignition, flames, collapse, smoke passed.');
+
+(async()=>{
+ const bg=await loadImage(root+'/assets/castle-gate.webp');context.sceneBG=bg;context.guardBG=await loadImage(root+'/assets/castle-guard.webp');run('gateGuardArt=guardBG');
+ const frames=[.8,2.4,4.35,4.93,5.75,7.3,8.5],w=480,h=270,contact=createCanvas(w*frames.length,h*2),ct=contact.getContext('2d');
+ for(const [row,id] of ['prince','dragos'].entries())for(const [i,t] of frames.entries()){
+  const pic=createCanvas(w,h);context.pic=pic;run('drawGateCinematic(pic.getContext("2d"),'+w+','+h+','+t+','+JSON.stringify(id)+',sceneBG)');
+  assert.ok(pic.toBuffer('image/png').length>10000);ct.drawImage(pic,i*w,row*h)
+ }
+ if(process.env.CROWN_GATE_IMAGE)fs.writeFileSync(process.env.CROWN_GATE_IMAGE,contact.toBuffer('image/png'));
+ const portrait=createCanvas(390,720);context.pic=portrait;run('drawGateCinematic(pic.getContext("2d"),390,720,5.75,"dragos",sceneBG)');assert.ok(portrait.toBuffer('image/png').length>10000);if(process.env.CROWN_GATE_PORTRAIT)fs.writeFileSync(process.env.CROWN_GATE_PORTRAIT,portrait.toBuffer('image/png'));
+ console.log('Real Canvas: 14 cinematic frames (both heroes), portrait scene and original castle artwork passed.');
+})().catch(e=>{console.error(e);process.exitCode=1});
