@@ -49,8 +49,8 @@ function updateGateScene(dt){
 function gateCamera(t,portrait){
  const shot=(a,b,q)=>({x:gateMix(a.x,b.x,q),y:gateMix(a.y,b.y,q),z:gateMix(a.z,b.z,q)});
  if(t<1.10)return shot({x:800,y:450,z:portrait?1.12:1.04},{x:800,y:451,z:portrait?1.18:1.08},gateEase(t/1.1));
- if(t<3.54)return shot({x:790,y:287,z:portrait?2.45:2.25},{x:790,y:285,z:portrait?2.61:2.39},gateEase((t-1.10)/2.44));
- if(t<4.64)return shot({x:625,y:637,z:portrait?1.56:1.55},{x:650,y:630,z:portrait?1.64:1.61},gateEase((t-3.54)/1.10));
+ if(t<3.68)return shot({x:790,y:287,z:portrait?3.05:2.65},{x:790,y:285,z:portrait?3.15:2.78},gateEase((t-1.10)/2.58));
+ if(t<4.64)return shot({x:625,y:637,z:portrait?1.56:1.55},{x:650,y:630,z:portrait?1.64:1.61},gateEase((t-3.68)/.96));
  if(t<7.45)return shot({x:portrait?748:780,y:580,z:portrait?1.27:1.15},{x:800,y:590,z:portrait?1.37:1.21},gateEase((t-4.64)/2.81));
  return shot({x:800,y:590,z:portrait?1.37:1.21},{x:800,y:565,z:portrait?1.49:1.32},gateEase((t-7.45)/2.15));
 }
@@ -127,7 +127,7 @@ function paintGateGuard(c,t,f){
  if(gateGuardArt&&(gateGuardArt.complete===undefined||gateGuardArt.complete)&&gateGuardArt.width){
   const gesture=f.guard,retreat=gateEase((t-f.hit)/.65),rise=2+gesture*5+Math.sin(t*2.7)*gesture*.9-retreat*25;
   c.save();c.beginPath();c.rect(704,181,160,174);c.clip();c.translate(781,356-rise);c.rotate(-.022*gesture+.006*Math.sin(t*2.5)*gesture);
-  const width=124+gesture*6,height=width*gateGuardArt.height/gateGuardArt.width;paintCinematicSprite(c,gateGuardArt,0,0,width,height,t,{sway:.5+gesture*.25,lean:-.015*gesture,light:.1});c.restore();return;
+  const width=124+gesture*6,height=width*gateGuardArt.height/gateGuardArt.width;cinemaPaintGuardActor(c,gateGuardArt,0,0,width,height,t,f);c.restore();return;
  }
  const p=gateStandingPose(t,0),gesture=f.guard;
  p.arms[1].elbow=[.46,1.40,.17];p.arms[1].hand=[.50,1.20-.16*gesture,.15+.42*gesture];
@@ -150,15 +150,9 @@ function paintGateParticles(c,f,origin){
   const [ox,oy]=origin,tx=800,ty=596;
   if(f.dragon&&t>=4.45){
    const strength=gateEase((t-4.45)/.35)*(1-gateEase((t-6.25)/.42));
-   c.save();c.globalCompositeOperation='screen';
-   for(let i=0;i<44;i++){let q=((t-4.45)*2.1+i/44)%1,spread=q*34,xx=gateMix(ox,tx,q),yy=gateMix(oy,ty,q)+Math.sin(i*2.39+t*9)*spread;
-    gateGlow(c,xx,yy,8+q*30,i%3?'#fa6b19':'#fff3ae',strength*(1-q*.40)*Math.sin(Math.PI*q)*.70)}
-   c.restore();
+   cinemaFlameBreath(c,ox,oy,tx,ty,t-4.45,strength,t);
   }else if(!f.dragon&&t>=4.45&&t<hit+.07){
-   const q=gateEase((t-4.45)/(hit-4.45)),xx=gateMix(ox,tx,q),yy=gateMix(oy,ty,q)-Math.sin(q*Math.PI)*24;
-   c.save();c.globalCompositeOperation='screen';
-   for(let i=16;i>=0;i--){const a=Math.max(0,q-i*.025),x=gateMix(ox,tx,a),y=gateMix(oy,ty,a)-Math.sin(a*Math.PI)*24;gateGlow(c,x,y,15+25*(1-i/17),'#ff7b21',.65*(1-i/18))}
-   gateGlow(c,xx,yy,62,'#ffb73b',.90);gateGlow(c,xx,yy,26,'#fff5b9',1);c.restore();
+   const q=gateEase((t-4.45)/(hit-4.45));cinemaFireBolt(c,ox,oy,tx,ty,q,t,1.05);
   }else if(t<4.45){
    c.save();c.globalCompositeOperation='screen';gateGlow(c,ox,oy,12+f.charge*35,'#ff9b23',f.charge*.85);gateGlow(c,ox,oy,5+f.charge*13,'#fff2bb',f.charge);
    for(let i=0;i<12;i++){const a=i*2.4+t*6,r=8+f.charge*22;gateGlow(c,ox+Math.cos(a)*r,oy+Math.sin(a)*r,4,'#ffc34b',f.charge*.9)}c.restore();
@@ -202,12 +196,12 @@ function drawGateCinematic(c,w,h,t,id,background=gateBackdrop){
  cinematicDust(c,t,false,f.flame);paintWoodGate(c,f);paintGateGuard(c,t,f);
  const x=gateMix(560,800,f.approach),ground=gateMix(822,716,f.approach),scale=gateMix(id==='dragos'?137:117,46,f.approach),angle=gateMix(1.05,Math.PI,f.approach);
  cinematicShadow(c,x,ground,scale,id==='dragos');
- const origin=cinematicHero(c,id,t,{...f,walkMotion:Math.sin(Math.PI*f.approach),releaseAge:Math.max(0,t-4.45)},x,ground,scale,angle,f.flame*.85+f.charge*.3);
+ const origin=cinematicHero(c,id,t,{...f,actionTime:t-4.45,dragonHold:1.75,gait:{progress:f.approach,cycles:3,distance:240},walkMotion:Math.sin(Math.PI*f.approach),releaseAge:Math.max(0,t-4.45)},x,ground,scale,angle,f.flame*.85+f.charge*.3);
  paintGateParticles(c,f,origin);
  c.restore();
  cinematicGrade(c,left,top,frameW,frameH,f.flame,0);
  // Optical vignette and fade, independent from the HUD/game render.
- c.save();c.beginPath();c.rect(left,top,frameW,frameH);c.clip();const vig=c.createRadialGradient(w/2,top+frameH*.49,frameH*.20,w/2,top+frameH*.49,Math.max(frameH,frameW)*.66);vig.addColorStop(0,'#0c090600');vig.addColorStop(1,'#0c0906ac');c.fillStyle=vig;c.fillRect(left,top,frameW,frameH);c.globalAlpha=f.fade;c.fillStyle='#080e10';c.fillRect(left,top,frameW,frameH);c.restore();
+ c.save();c.beginPath();c.rect(left,top,frameW,frameH);c.clip();const vig=c.createRadialGradient(w/2,top+frameH*.49,frameH*.20,w/2,top+frameH*.49,Math.max(frameH,frameW)*.66);vig.addColorStop(0,'#0c090600');vig.addColorStop(1,'#0c090645');c.fillStyle=vig;c.fillRect(left,top,frameW,frameH);c.globalAlpha=f.fade;c.fillStyle='#080e10';c.fillRect(left,top,frameW,frameH);c.restore();
 }
 function renderGateScene(){
  if(!gateScene)return;const target=$('gateCanvas'),c=target.getContext('2d');if(!c)return;

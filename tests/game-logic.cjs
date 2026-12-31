@@ -430,4 +430,19 @@ check('1.3 articulated animation uses continuous, bounded joint trajectories',()
  for(let i=0;i<100;i++){const steps=run('cinemaStep('+i/60+',1)');assert.ok(steps.every(v=>Number.isFinite(v.x)&&v.lift>=0&&v.lift<=.045));assert.ok(steps.some(v=>v.lift<1e-8));}
  const h=fs.readFileSync(__dirname+'/../index.html','utf8');assert.ok(h.includes('v1.3</small>')&&h.includes('CROWN RUN <small>1.3</small>'));
 });
+check('1.3 scene acting has distinct anticipation, release, recovery, and speech beats',()=>{
+ for(const id of ['prince','princess','witch','court']){
+  const a=run('cinemaActorMotion(0,{actionTime:-.48},"'+id+'")'),b=run('cinemaActorMotion(0,{actionTime:0},"'+id+'")'),c=run('cinemaActorMotion(0,{actionTime:1.26},"'+id+'")');
+  assert.ok(a.elbow<-.5);assert.equal(b.shoulder,0);assert.equal(b.elbow,0);assert.equal(c.shoulder,1);
+ }
+ for(const speaker of ['guard','king']){
+  assert.equal(run('cinemaSpeech("'+speaker+'",-1)'),0);
+  assert.equal(run('cinemaSpeech("'+speaker+'",100)'),0);
+  const a=run('Array.from({length:190},(_,i)=>cinemaSpeech("'+speaker+'",i*.04))');
+  assert.ok(a.some(v=>v>.7));assert.ok(a.every(v=>v>=0&&v<=1&&Number.isFinite(v)));
+ }
+ // During the planted half cycle, the world-space foot position is fixed.
+ const a=run('cinemaContactStep(.06,3,240,1)[0]'),b=run('cinemaContactStep(.12,3,240,1)[0]');
+ assert.ok(Math.abs((b.x+240*.12)-(a.x+240*.06))<.001);assert.equal(a.lift,0);assert.equal(b.lift,0);
+});
 console.log(JSON.stringify(tests,null,2));if(tests.some(t=>!t.pass))process.exitCode=1;

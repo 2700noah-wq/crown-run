@@ -57,12 +57,24 @@ function cinemaRig(img,id){
   const contour=[[0,0],[1,0],[1,.255],[.98,.285],[.955,.305],[.955,.405],[.925,.44],[.79,.445],[.745,.56],[.74,.70],[.89,.91],[.91,1],[0,1]];
   g.globalCompositeOperation='destination-in';cinemaPoly(g,contour,img.width,img.height);g.fillStyle='white';g.fill();g.globalCompositeOperation='source-over';
   const wing=cinemaLayer(body,spec.wing.poly),jaw=cinemaLayer(body,spec.jaw.poly);
-  for(const [name,part,shape] of [['wing',wing,spec.wing],['jaw',jaw,spec.jaw]]){
+  const legs=[
+   {name:'rearFar',pivot:[.445,.671],poly:[[.405,.655],[.50,.65],[.54,.79],[.54,.925],[.395,.95],[.391,.80]]},
+   {name:'frontFar',pivot:[.665,.585],poly:[[.62,.572],[.71,.56],[.74,.72],[.87,.88],[.88,.97],[.72,.97],[.60,.78]]},
+   {name:'rearNear',pivot:[.335,.585],poly:[[.27,.55],[.40,.55],[.41,.70],[.35,.83],[.35,.98],[.21,1],[.21,.80],[.245,.72]]},
+   {name:'frontNear',pivot:[.515,.56],poly:[[.46,.545],[.57,.54],[.60,.71],[.64,.94],[.64,1],[.48,1],[.45,.81]]}
+  ];
+  // Build masks from the same texture, before subtracting them from the torso.
+  const legParts=legs.map(p=>[p.name,cinemaLayer(body,p.poly),p]);
+  for(const [name,part,shape] of [['wing',wing,spec.wing],['jaw',jaw,spec.jaw],...legParts]){
    g.globalCompositeOperation='destination-out';cinemaPoly(g,shape.poly,img.width,img.height);g.fillStyle='white';g.fill();parts.push({name,img:part,pivot:shape.pivot});
   }
  }else{
-  const arm=cinemaLayer(img,spec.arm);g.globalCompositeOperation='destination-out';cinemaPoly(g,spec.arm,img.width,img.height);g.fillStyle='white';g.fill();
-  parts.push({name:'arm',img:arm,pivot:spec.pivot});
+  const arm=cinemaLayer(img,spec.arm),e=spec.elbow[0];
+  const upper=cinemaLayer(arm,[[0,0],[e+.016,0],[e+.016,1],[0,1]]),lower=cinemaLayer(arm,[[e-.016,0],[1,0],[1,1],[e-.016,1]]);
+  g.globalCompositeOperation='destination-out';cinemaPoly(g,spec.arm,img.width,img.height);g.fillStyle='white';g.fill();
+  parts.push({name:'arm',img:upper,pivot:spec.pivot},{name:'forearm',img:lower,pivot:spec.elbow});
+  const hs=cinemaHeadSpecs[id];
+  if(hs){const head=cinemaLayer(img,hs.poly);cinemaPoly(g,hs.poly,img.width,img.height);g.fill();parts.push({name:'head',img:head,pivot:hs.pivot});}
  }
  g.globalCompositeOperation='source-over';
  const rig={body,parts,spec};cinemaRigCache.set(img,rig);return rig;
@@ -72,11 +84,21 @@ function cinemaStep(t,amount){
  const phase=t*2.15*Math.PI*2;
  return [0,1].map(i=>{const a=phase+i*Math.PI;return {x:Math.cos(a)*amount*.063,lift:Math.max(0,Math.sin(a))*amount*.045};});
 }
-function cinemaPaintBody(c,img,w,h,t,walk,dragon){
+function cinemaContactStep(progress,cycles,distance,amount){
+ const u=Math.max(0,Math.min(1,progress)),cycle=u*cycles;
+ return [0,1].map(i=>{
+  const q=(cycle+i*.5)%1,stance=q<.5;
+  // While planted, compensate precisely for linear root travel.
+  const x=stance?(0.25-q)*distance/cycles:gateMix(-.25,.25,gateEase((q-.5)*2))*distance/cycles;
+  const lift=stance?0:Math.sin(Math.PI*(q-.5)*2)**2;
+  return {x:x*amount,lift:lift*amount};
+ });
+}
+function cinemaPaintBody(c,img,w,h,t,walk,dragon,gait=null,knee=.68){
  if(walk<.015||dragon){c.drawImage(img,0,0,w,h);return;}
  // Two lower-leg regions shear around their knee line; the upper body and
  // fabric stay intact. Lift only the swinging foot, leave the other planted.
- const knee=.68,split=.48,S=cinemaStep(t,walk),iy=Math.round(img.height*knee),ix=Math.round(img.width*split);
+ const split=.48,S=gait?cinemaContactStep(gait.progress,gait.cycles,gait.distance,walk).map(v=>({x:v.x/w,lift:v.lift*.052})):cinemaStep(t,walk),iy=Math.round(img.height*knee),ix=Math.round(img.width*split);
  c.drawImage(img,0,0,img.width,iy,0,0,w,h*knee+.4);
  for(let i=0;i<2;i++){
   const sx=i?ix:0,sw=i?img.width-ix:ix,dx=i?w*split:0,dw=i?w*(1-split):w*split;
@@ -90,28 +112,38 @@ function cinemaAction(f){
  return Math.max(ready,follow);
 }
 function cinemaRigPose(c,rig,id,t,f,x,y,w,h,light){
- const {spec,body,parts}=rig,dragon=id==='dragos',action=cinemaAction(f);
- const walk=Math.max(0,Math.min(1,f.walkMotion??0));
- const step=Math.sin(t*2.15*Math.PI*2),breath=Math.sin(t*1.65)*h*.0022;
- const bob=walk*(1-Math.cos(t*2.15*Math.PI*4))*h*.007,lean=(dragon?-.028:-.018)*action+walk*step*.014;
- const root=[x-spec.anchor*w,y-h-bob+breath];let emitter=[x,y-h*.65];
+ const {spec,body,parts}=rig,dragon=id==='dragos',motion=cinemaActorMotion(t,f,id),walk=motion.walk;
+ const phase=t*2.15*Math.PI*2,beat=Math.sin(phase),breath=Math.sin(t*1.3)*h*.0016;
+ const bob=walk*(1-Math.cos(phase*2))*h*.007,lean=motion.lean+walk*beat*.016;
+ const root=[x-spec.anchor*w+motion.weight*w,y-h-bob+breath];let emitter=[x,y-h*.65];
  c.save();c.translate(root[0]+spec.anchor*w,root[1]+h);c.rotate(lean);c.translate(-spec.anchor*w,-h);
  c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
- const armAngle=spec.idle===undefined?0:spec.idle*(1-action)+Math.sin(t*2.1)*.025*(1-action)-Math.sin(Math.PI*action)*.04;
- const wingAngle=dragon?.105*(1-action)+Math.sin(t*1.8)*.026+walk*step*.014:0,jawAngle=dragon?-.29*(1-action)+Math.sin(t*13)*.018*action:0;
- const drawPart=(part,a)=>{
-  const p=[part.pivot[0]*w,part.pivot[1]*h];c.save();c.translate(...p);c.rotate(a);c.translate(-p[0],-p[1]);c.drawImage(part.img,0,0,w,h);c.restore();
- };
- if(dragon)drawPart(parts.find(p=>p.name==='wing'),wingAngle);
- cinemaPaintBody(c,body,w,h,t,walk,dragon);
- if(dragon){drawPart(parts.find(p=>p.name==='jaw'),jawAngle);emitter=[.955*w,.32*h];}
- else {drawPart(parts[0],armAngle);emitter=cinemaRotatePoint([spec.tip[0]*w,spec.tip[1]*h],[spec.pivot[0]*w,spec.pivot[1]*h],armAngle);}
+ if(dragon){
+  const gait=f.gait,cycle=gait?gait.progress*gait.cycles:t*2.15;
+  const stride=phase=>{const q=(cycle+phase)%1;return walk*(q<.5?gateMix(.11,-.11,q*2):gateMix(-.11,.11,gateEase((q-.5)*2)));};
+  // Opposite front/hind limbs form a diagonal gait; draw the far legs behind.
+  for(const [name,phase] of [['rearFar',.5],['frontFar',0]])cinemaJoint(c,parts.find(p=>p.name===name),w,h,stride(phase));
+  cinemaJoint(c,parts.find(p=>p.name==='wing'),w,h,motion.wing+walk*beat*.035);
+  cinemaPaintBody(c,body,w,h,t,walk,true);
+  for(const [name,phase] of [['rearNear',0],['frontNear',.5]])cinemaJoint(c,parts.find(p=>p.name===name),w,h,stride(phase));
+  cinemaJoint(c,parts.find(p=>p.name==='jaw'),w,h,motion.jaw);
+  emitter=[.955*w,.32*h];
+ }else{
+  cinemaPaintBody(c,body,w,h,t,walk,false,f.gait,id==='prince'?.69:id==='princess'?.83:.86);
+  const armAngle=spec.idle*motion.shoulder+walk*beat*.10,elbowAngle=motion.elbow;
+  const pivot=[spec.pivot[0]*w,spec.pivot[1]*h],elbow=[spec.elbow[0]*w,spec.elbow[1]*h],tip=[spec.tip[0]*w,spec.tip[1]*h];
+  c.save();c.translate(...pivot);c.rotate(armAngle);c.translate(-pivot[0],-pivot[1]);
+  c.drawImage(parts[0].img,0,0,w,h);
+  cinemaJoint(c,parts[1],w,h,elbowAngle);
+  c.restore();
+  emitter=cinemaRotatePoint(cinemaRotatePoint(tip,elbow,elbowAngle),pivot,armAngle);
+  cinemaJoint(c,parts.find(p=>p.name==='head'),w,h,motion.head);
+ }
  const local=cinemaRotatePoint(emitter,[spec.anchor*w,h],lean);c.restore();
  return [root[0]+local[0],root[1]+local[1]];
 }
-// One opaque actor layer for transitions of the king: weighted premultiplied
-// texture compositing avoids the transparent double-exposure of two sprites.
-// Head and torso landmarks stay registered while the body changes height.
+// King key poses: draw ONE opaque texture at a time; register landmarks as
+// weight transfers through the feet. No dissolve, no ghosted face.
 const cinemaKingProfiles={
  sit:{height:.77,ys:[0,.17,.31,.49,.71,1],xs:[.54,.53,.51,.51,.51,.50]},
  rise:{height:.88,ys:[0,.18,.33,.50,.71,1],xs:[.48,.47,.49,.49,.49,.50]},
@@ -129,8 +161,8 @@ function cinemaKingBlend(c,a,ak,b,bk,q,x,y,h,t,lean=0,walk=0){
  const twA=K*pa.height*a.width/a.height,twB=K*pb.height*b.width/b.height;
  const targets=pa.ys.map((v,i)=>gateMix((v-1)*pa.height,(pb.ys[i]-1)*pb.height,q)*K);
  const targetX=pa.xs.map((v,i)=>gateMix((v-.5)*twA,(pb.xs[i]-.5)*twB,q));
- for(const [img,profile,ww,alpha] of [[a,pa,twA,1-q],[b,pb,twB,q]]){
-  g.globalCompositeOperation='lighter';g.globalAlpha=alpha;
+ for(const [img,profile,ww] of [q<.5?[a,pa,twA]:[b,pb,twB]]){
+  g.globalCompositeOperation='source-over';g.globalAlpha=1;
   for(let i=0;i<profile.ys.length-1;i++){
    // Sliced only at anatomical landmarks; height and horizontal registration
    // interpolate together rather than stretching an entire face.
@@ -173,8 +205,136 @@ function cinematicDust(c,t,inside,heat=0){
 function cinematicGrade(c,left,top,w,h,heat=0,cool=0){
  c.save();c.beginPath();c.rect(left,top,w,h);c.clip();
  const edge=c.createRadialGradient(left+w*.52,top+h*.49,h*.17,left+w*.52,top+h*.49,Math.max(w,h)*.69);
- edge.addColorStop(0,'#130d0900');edge.addColorStop(.62,'#16101512');edge.addColorStop(1,'#08060b9a');c.fillStyle=edge;c.fillRect(left,top,w,h);
- if(heat>0){c.globalCompositeOperation='screen';const g=c.createRadialGradient(left+w*.5,top+h*.56,0,left+w*.5,top+h*.56,w*.65);g.addColorStop(0,'rgba(250,106,38,'+(heat*.065)+')');g.addColorStop(1,'#ef7a2000');c.fillStyle=g;c.fillRect(left,top,w,h)}
- if(cool>0){c.globalCompositeOperation='screen';const g=c.createRadialGradient(left+w*.5,top+h*.54,0,left+w*.5,top+h*.54,w*.65);g.addColorStop(0,'rgba(110,145,250,'+(cool*.045)+')');g.addColorStop(1,'#617cfc00');c.fillStyle=g;c.fillRect(left,top,w,h)}
+ edge.addColorStop(0,'#130d0900');edge.addColorStop(.72,'#1610150c');edge.addColorStop(1,'#08060b65');c.fillStyle=edge;c.fillRect(left,top,w,h);
+ if(heat>0){c.globalCompositeOperation='screen';const g=c.createRadialGradient(left+w*.5,top+h*.56,0,left+w*.5,top+h*.56,w*.65);g.addColorStop(0,'rgba(250,106,38,'+(heat*.045)+')');g.addColorStop(1,'#ef7a2000');c.fillStyle=g;c.fillRect(left,top,w,h)}
+ if(cool>0){c.globalCompositeOperation='screen';const g=c.createRadialGradient(left+w*.5,top+h*.54,0,left+w*.5,top+h*.54,w*.65);g.addColorStop(0,'rgba(110,145,250,'+(cool*.028)+')');g.addColorStop(1,'#617cfc00');c.fillStyle=g;c.fillRect(left,top,w,h)}
+ c.restore();
+}
+
+// Hand-authored scene performance: anticipation, action, follow-through,
+// contact and recovery. No generated in-between poses or randomized acting.
+function cinemaKeyPose(keys,t){
+ if(t<=keys[0][0])return keys[0].slice(1);
+ for(let i=1;i<keys.length;i++)if(t<=keys[i][0]){
+  const a=keys[i-1],b=keys[i],q=gateEase((t-a[0])/(b[0]-a[0]));
+  return a.slice(1).map((v,j)=>gateMix(v,b[j+1],q));
+ }
+ return keys[keys.length-1].slice(1);
+}
+// Shoulder, elbow, body pitch, head pitch, weight transfer.
+const cinemaCastKeys=[[-2,1,-.12,0,0,0],[-1.03,1,-.15,.016,.018,-.012],[-.80,.75,-.66,.038,-.045,-.035],[-.48,.49,-.80,.050,-.04,-.025],[-.24,.12,-.22,-.022,.025,.012],[0,0,0,-.052,.035,.025],[.13,-.08,.10,-.04,.01,.025],[.42,.09,-.12,-.012,.003,.012],[.78,.65,-.48,.025,.025,-.008],[1.26,1,-.13,0,0,0],[2,1,-.12,0,0,0]];
+function cinemaActorMotion(t,f,id){
+ const dragon=id==='dragos',walk=Math.max(0,Math.min(1,f.walkMotion??0));
+ const q=f.actionTime!==undefined?f.actionTime:(f.charge>0?gateMix(-1.0,-.12,gateEase(f.charge)):-2);
+ const pose=cinemaKeyPose(cinemaCastKeys,q);
+ if(dragon){
+  const hold=f.dragonHold??1.8;
+  const [neck,jaw,wing]=cinemaKeyPose([[-2,0,-.30,.075],[-.78,.03,-.29,.07],[-.44,.075,-.25,-.035],[-.20,-.025,-.08,-.09],[0,-.055,0,-.075],[.22,-.015,.035,-.035],[hold,0,.01,-.02],[hold+.35,.04,-.26,.045],[hold+.75,0,-.30,.075]],q);
+  return {walk,shoulder:0,elbow:0,lean:neck,head:0,weight:0,jaw,wing};
+ }
+ return {walk,shoulder:pose[0],elbow:pose[1],lean:pose[2],head:pose[3],weight:pose[4],jaw:0,wing:0};
+}
+function cinemaSpeech(name,elapsed){
+ const a=cinemaSpeechEnvelopes[name];if(!a||elapsed<0||elapsed>=a.length*.04)return 0;
+ const i=Math.floor(elapsed/.04),q=elapsed/.04-i;return gateMix(a[i],a[i+1]||0,q);
+}
+function cinemaFacePatch(c,img,w,h,kind,t,voice=0){
+ if(kind==='guard'){
+  // Keep the original mouth, teeth and beard texture; compress the open mouth
+  // on quiet syllables, without creating an artificial black talking hole.
+  const x=.437*w,ww=.105*w,top=.235*h,bottom=.335*h;
+  const y1=.249*h,y2=.296*h,mid=(y1+y2)/2,half=(y2-y1)*(.13+.37*voice);
+  const a=mid-half,b=mid+half;
+  for(const [sy,ey,dy,ey2] of [[top,y1,top,a],[y1,y2,a,b],[y2,bottom,b,bottom]]){
+   c.drawImage(img,x/w*img.width,sy/h*img.height,ww/w*img.width,(ey-sy)/h*img.height,x,dy,ww,ey2-dy+.3);
+  }
+  return;
+ }
+ if(kind==='king'&&voice>.025){
+  // The face is in three-quarter profile. Very small jaw movement follows the
+  // real recording envelope, with a restrained dark lip seam.
+  const x=.493*w,y=.103*h,rx=.015*w,ry=(.0013+.0040*voice)*h;
+  c.save();c.globalAlpha=.72*voice;c.fillStyle='#3c2521';c.translate(x,y);c.rotate(-.08);c.beginPath();c.ellipse(0,0,rx,ry,0,0,Math.PI*2);c.fill();c.restore();
+ }
+}
+const cinemaHeadSpecs={
+ prince:{pivot:[.475,.174],poly:[[.32,0],[.55,0],[.57,.14],[.52,.185],[.43,.20],[.34,.16]]},
+ princess:{pivot:[.405,.196],poly:[[.22,0],[.48,0],[.49,.17],[.44,.215],[.34,.20],[.25,.25],[.22,.19]]},
+ witch:{pivot:[.451,.185],poly:[[.31,0],[.56,0],[.57,.14],[.51,.205],[.39,.21],[.33,.16]]},
+ court:{pivot:[.457,.179],poly:[[.33,0],[.55,0],[.57,.135],[.51,.19],[.41,.2],[.35,.16]]}
+};
+const cinemaKingRigCache=new WeakMap(),cinemaGuardRigCache=new WeakMap();
+function cinemaCutParts(img,parts){
+ const body=cinemaCanvas(img.width,img.height),g=body.getContext('2d');if(!g)return null;g.drawImage(img,0,0);
+ const out={body,parts:{}};
+ for(const [name,spec] of Object.entries(parts)){
+  out.parts[name]={img:cinemaLayer(img,spec.poly),pivot:spec.pivot};
+  g.globalCompositeOperation='destination-out';cinemaPoly(g,spec.poly,img.width,img.height);g.fillStyle='white';g.fill();
+ }
+ g.globalCompositeOperation='source-over';return out;
+}
+function cinemaJoint(c,part,w,h,rotation,offset=[0,0],after=null){
+ if(!part?.img)return;
+ const x=part.pivot[0]*w,y=part.pivot[1]*h;
+ c.save();c.translate(x+offset[0],y+offset[1]);c.rotate(rotation);c.translate(-x,-y);
+ c.drawImage(part.img,0,0,w,h);if(after)after();c.restore();
+}
+function cinemaPaintGuardActor(c,img,x,y,w,h,t,f){
+ let rig=cinemaGuardRigCache.get(img);
+ if(!rig){rig=cinemaCutParts(img,{arm:{pivot:[.245,.456],poly:[[0,.43],[.38,.405],[.40,.56],[.34,.70],[.29,.96],[.12,.96],[0,.69]]}});if(rig)cinemaGuardRigCache.set(img,rig);}
+ const [point,nod]=cinemaKeyPose([[0,.05,0],[.95,.05,0],[1.18,-.075,-.035],[1.52,-.14,.015],[2.12,-.09,0],[2.58,-.16,-.024],[3.1,-.07,0],[3.75,.025,.01],[4.3,.05,0]],t);
+ const voice=cinemaSpeech('guard',t-1.3);
+ c.save();c.translate(x-w/2,y-h);c.rotate(nod*.23);
+ if(rig){c.drawImage(rig.body,0,0,w,h);cinemaJoint(c,rig.parts.arm,w,h,point);}else c.drawImage(img,0,0,w,h);
+ cinemaFacePatch(c,img,w,h,'guard',t,voice);c.restore();
+}
+function cinemaPaintKingActor(c,img,x,y,w,h,t,f,walk=0){
+ let rig=cinemaKingRigCache.get(img);
+ if(!rig){rig=cinemaCutParts(img,{arm:{pivot:[.375,.192],poly:[[0,.105],[.402,.145],[.421,.24],[.364,.35],[.25,.44],[.10,.44],[0,.29]]},head:{pivot:[.548,.147],poly:[[.44,0],[.69,0],[.70,.117],[.65,.17],[.55,.18],[.46,.14]]}});if(rig)cinemaKingRigCache.set(img,rig);}
+ const speech=t-kingVoiceStart,voice=cinemaSpeech('king',speech);
+ const [gesture,head,body]=cinemaKeyPose([[-4.5,-.88,0,0],[-1,-.88,-.015,0],[-.25,-.4,.018,.018],[.15,-.54,-.01,0],[.75,-.27,.018,-.012],[1.5,-.19,-.02,-.01],[2.72,-.44,-.01,0],[3.3,-.67,0,.012],[4,-.43,-.015,0],[5.2,-.18,.025,-.018],[6.5,-.19,-.015,-.012],[7.25,-.06,0,0],[8.2,-.72,0,0]],speech);
+ const shield=f.shield||0,rot=gateMix(gesture,.12,gateEase(shield)),recoil=f.recoil||0;
+ c.save();c.translate(x,y);c.rotate(body+recoil*.045);c.translate(-w/2,-h);
+ if(rig){
+  cinemaPaintBody(c,rig.body,w,h,t,walk,false,null,.91);cinemaJoint(c,rig.parts.arm,w,h,rot);
+  cinemaJoint(c,rig.parts.head,w,h,head,[0,0],()=>cinemaFacePatch(c,img,w,h,'king',t,voice));
+ }else {c.drawImage(img,0,0,w,h);cinemaFacePatch(c,img,w,h,'king',t,voice);}
+ c.restore();
+}
+const cinemaSpeechEnvelopes={guard:[0.0,0.0,0.0,0.0,0.84,1.0,1.0,1.0,0.91,0.51,0.03,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.11,0.37,1.0,1.0,1.0,0.87,0.71,0.19,0.78,0.7,0.55,0.2,0.0,0.04,0.99,1.0,1.0,0.31,0.0,0.0,0.39,0.55,0.82,0.57,0.51,0.39,1.0,1.0,1.0,0.94,0.56,0.4,0.19,0.0,0.0,0.0,0.0,0.0,0.0],king:[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.44,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.92,1.0,1.0,0.77,0.7,0.67,0.58,0.43,0.44,0.22,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.54,0.59,0.84,1.0,1.0,0.85,0.46,0.17,0.62,1.0,1.0,1.0,1.0,1.0,1.0,0.88,0.71,0.63,0.48,0.52,0.23,0.18,0.0,0.0,0.05,0.34,0.25,0.25,0.21,0.04,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.74,1.0,1.0,1.0,1.0,1.0,1.0,0.37,0.2,0.84,0.97,1.0,1.0,1.0,0.68,0.41,0.29,0.0,0.0,0.26,0.08,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.32,0.65,0.54,0.48,0.25,0.0,0.6,0.9,0.51,0.0,0.0,0.0,0.76,0.86,0.7,0.43,0.34,0.37,0.11,0.0,0.0,0.18,0.13,0.02,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.12,0.52,0.47,0.0,0.79,0.45,0.8,0.72,0.72,0.46,0.39,0.27,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]};
+
+// Designed flame shapes: hot core, tapered envelope and directional streaks.
+// A small reflected glow supports the drawing, rather than hiding the actor.
+function cinemaFireBolt(c,ox,oy,tx,ty,progress,t,scale=1){
+ const q=Math.max(0,Math.min(1,progress)),x=gateMix(ox,tx,q),y=gateMix(oy,ty,q)-Math.sin(q*Math.PI)*24;
+ const angle=Math.atan2(ty-oy-24*Math.PI*Math.cos(q*Math.PI),tx-ox),r=(15+5*Math.sin(q*Math.PI))*scale,L=(50+35*q)*scale;
+ c.save();c.globalCompositeOperation='screen';gateGlow(c,x,y,r*3.1,'#ff852a',.26);c.restore();
+ c.save();c.translate(x,y);c.rotate(angle);
+ const k=Math.sin(t*21)*r*.16;
+ const draw=(rad,len,col,shift)=>{
+  c.fillStyle=col;c.beginPath();c.moveTo(rad*.8,0);
+  c.bezierCurveTo(rad*.7,-rad,-rad*.65,-rad*1.03,-len*.60,-rad*.55+k+shift);
+  c.quadraticCurveTo(-len*.86,-rad*.46,-len,shift);
+  c.quadraticCurveTo(-len*.68,rad*.30,-len*.35,rad*.51-k+shift);
+  c.bezierCurveTo(-rad*.5,rad*1.06,rad*.8,rad,rad*.8,0);c.fill();
+ };
+ draw(r,L,'#b94722',0);draw(r*.75,L*.77,'#f28a2b',0);draw(r*.52,L*.51,'#ffd36a',0);draw(r*.26,L*.22,'#fff5cf',0);
+ for(let i=0;i<5;i++){const s=(q*2+i/5)%1,dx=-r-s*L,dy=Math.sin(i*2.7+t*11)*r*s;c.strokeStyle=i%2?'#f7b24e':'#f7d795';c.globalAlpha=(1-s)*.82;c.lineWidth=1.6*scale;c.beginPath();c.moveTo(dx,dy);c.lineTo(dx-6*scale,dy+1.6*scale);c.stroke();}
+ c.restore();
+}
+function cinemaFlameBreath(c,ox,oy,tx,ty,age,strength,t){
+ if(strength<=.001||age<0)return;
+ const full=Math.hypot(tx-ox,ty-oy),front=gateEase(age/.45),len=full*front;
+ if(len<2)return;
+ c.save();c.translate(ox,oy);c.rotate(Math.atan2(ty-oy,tx-ox));c.globalAlpha*=strength;
+ const ribbon=(width,col,phase)=>{
+  c.fillStyle=col;c.beginPath();c.moveTo(0,-2);
+  for(let i=1;i<=16;i++){const q=i/16,x=q*len,w=2+width*q*(.72+.28*Math.sin(q*15-t*9+phase));c.lineTo(x,-w*(1-.5*q)+Math.sin(q*11-t*7+phase)*q*width*.26);}
+  c.quadraticCurveTo(len+8,0,len,width*.28);
+  for(let i=16;i>=0;i--){const q=i/16,x=q*len,w=2+width*q*(.73+.27*Math.cos(q*16-t*8+phase));c.lineTo(x,w*(1-.5*q)+Math.sin(q*11-t*7+phase)*q*width*.26);}
+  c.closePath();c.fill();
+ };
+ ribbon(42,'#bd4925',0);ribbon(28,'#ed8629',1);ribbon(17,'#ffd069',2);ribbon(7,'#fff0c1',3);
+ for(let i=0;i<9;i++){const q=((age*1.7+i/9)%1)*front,x=q*full,y=Math.sin(t*9+i*2.1)*q*26;c.globalAlpha=strength*Math.sin(Math.PI*q)*.8;c.strokeStyle='#ffdc87';c.lineWidth=1.5+q;c.beginPath();c.moveTo(x,y);c.lineTo(x-7-q*12,y-2);c.stroke();}
  c.restore();
 }
