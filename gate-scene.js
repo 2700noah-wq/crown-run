@@ -11,9 +11,10 @@ function gateFrames(t,dragon){
 }
 function preloadGateBackdrop(){if(!gateBackdrop&&typeof Image!=='undefined'){gateBackdrop=new Image();gateBackdrop.src='assets/castle-gate.webp';gateGuardArt=new Image();gateGuardArt.src='assets/castle-guard.webp'}}
 function clearGateScene(){if(gateScene){window.CrownAudio?.stopSpeech?.();window.CrownAudio?.stop?.('gateFire')}gateScene=null;gateLastCaption='';$('gateScene').classList.add('hidden')}
-function beginGateScene(demo=false){
- if(gateScene)return;preloadGateBackdrop();
- gateScene={elapsed:0,demo,oldStage:stage,character:save.selected,cues:new Set()};
+function beginGateScene(demo=false,kind='gate',finalEncounter=false){
+ if(gateScene)return;preloadGateBackdrop();if(kind==='king')preloadKingArt();
+ gateScene={elapsed:0,demo,kind,finalEncounter:kind==='king'&&(finalEncounter||(!demo&&stage===6)),oldStage:stage,character:save.selected,cues:new Set()};
+ $('gateScene').setAttribute?.('aria-label',kind==='king'?'König-Zwischensequenz':'Schlosstor-Zwischensequenz');$('gateCanvas').setAttribute?.('aria-label',kind==='king'?'Animierte Thronsaal-Szene':'Animierte Schlosstor-Szene');
  gateLastCaption='';touch=null;clearJourney();mode='gateScene';
  $('menu').classList.add('hidden');$('hud').classList.add('hidden');$('overlay').classList.add('hidden');
  $('gateScene').classList.remove('hidden');$('gateDialogue').classList.add('hidden');$('gateSubtitle').textContent='';$('gateSpeaker').textContent='';
@@ -22,21 +23,26 @@ function beginGateScene(demo=false){
 function finishGateScene(){
  if(!gateScene)return;const s=gateScene;clearGateScene();
  if(s.demo){mode='menu';$('menu').classList.remove('hidden');showPage('updates');return}
- if(stage===s.oldStage){advance();jump=slide=0;mode='run';$('hud').classList.remove('hidden');arriveJourney('Schloss','Das Tor ist niedergebrannt.','fire');refreshHud(true)}
+ if(stage===s.oldStage){advance();jump=slide=0;mode='run';$('hud').classList.remove('hidden');if(s.kind==='king'){const story=journeyStories[s.oldStage];arriveJourney(zones[stage].name,story[0],story[1])}else arriveJourney('Schloss','Das Tor ist niedergebrannt.','fire');refreshHud(true)}
 }
 function gateCue(id,callback){if(gateScene&&!gateScene.cues.has(id)){gateScene.cues.add(id);callback()}}
 function updateGateScene(dt){
  if(!gateScene||document.hidden)return;
- gateScene.elapsed=Math.min(gateSceneDuration,gateScene.elapsed+dt);
+ const duration=gateScene.kind==='king'?kingSceneDuration(gateScene.finalEncounter):gateSceneDuration;
+ gateScene.elapsed=Math.min(duration,gateScene.elapsed+dt);
  const t=gateScene.elapsed,dragon=gateScene.character==='dragos';
+ let caption;
+ if(gateScene.kind==='king'){caption=kingCues(gateScene,t)}else{
  if(t>=1.3)gateCue('guard',()=>sound('gateGuard'));
  if(t>=3.90&&!dragon)gateCue('hero',()=>{}); // The spell remains captioned; no synthetic device voice.
  if(t>=4.66)gateCue('attack',()=>sound('power'));
  if(t>=(dragon?4.95:5.16))gateCue('impact',()=>sound('gateFire'));
  
- const [speaker,line]=t>=1.3&&t<3.92?['Wache',gateGuardLine]:t>=3.92&&t<4.90&&!dragon?[(chars.find(c=>c[0]===gateScene.character)||[])[1]||'Spieler',gateHeroLine]:['',''];
+ caption=t>=1.3&&t<3.92?['Wache',gateGuardLine]:t>=3.92&&t<4.90&&!dragon?[(chars.find(c=>c[0]===gateScene.character)||[])[1]||'Spieler',gateHeroLine]:['',''];
+ }
+ const [speaker,line]=caption;
  const key=speaker+'|'+line;if(key!==gateLastCaption){gateLastCaption=key;$('gateSpeaker').textContent=speaker;$('gateSubtitle').textContent=line;$('gateDialogue').classList.toggle('hidden',!line)}
- if(t>=gateSceneDuration)finishGateScene();
+ if(t>=duration)finishGateScene();
 }
 function gateCamera(t,portrait){
  // Three flowing dollies: establishing shot, guard close-up, then hero and gate.
@@ -187,5 +193,5 @@ function renderGateScene(){
  if(!gateScene)return;const target=$('gateCanvas'),c=target.getContext('2d');if(!c)return;
  const w=target.clientWidth,h=target.clientHeight;if(!w||!h)return;
  const dpr=Math.min(1.7,window.devicePixelRatio||1);if(target.width!==Math.round(w*dpr)||target.height!==Math.round(h*dpr)){target.width=Math.round(w*dpr);target.height=Math.round(h*dpr)}
- c.setTransform(dpr,0,0,dpr,0,0);drawGateCinematic(c,w,h,gateScene.elapsed,gateScene.character);
+ c.setTransform(dpr,0,0,dpr,0,0);if(gateScene.kind==='king')drawKingCinematic(c,w,h,gateScene.elapsed,gateScene.character,gateScene.finalEncounter);else drawGateCinematic(c,w,h,gateScene.elapsed,gateScene.character);
 }

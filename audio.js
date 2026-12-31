@@ -1,13 +1,13 @@
 /* Crown Run: original soundtrack and audio cues. No autoplay before interaction. */
 (function(){
-  const files={heart:'heart',jump:'jump',slide:'slide',lane:'lane',power:'power',hit:'hit',click:'click',portal:'portal',gateFire:'gate-fire',gateGuard:'gate-guard'};
-  const clips={}; const sceneClips=['gateGuard','gateFire'], suspended=new Set(); let musicOn=true, effectsOn=true, mode='menu', unlocked=false, track=null;
+  const files={heart:'heart',jump:'jump',slide:'slide',lane:'lane',power:'power',hit:'hit',click:'click',portal:'portal',gateFire:'gate-fire',gateGuard:'gate-guard',kingVoice:'king-voice'};
+  const clips={}; const sceneClips=['gateGuard','kingVoice','gateFire'], suspended=new Set(); let musicOn=true, effectsOn=true, mode='menu', unlocked=false, track=null;
   try {const p=JSON.parse(localStorage.getItem('crown-run-audio')||'{}');musicOn=p.music!==false;effectsOn=p.effects!==false}catch{}
   function sync(){if(!track)return;track.volume=mode==='run'?.38:mode==='gateScene'?.10:.23;if(musicOn&&unlocked&&!document.hidden&&mode!=='pause')track.play().catch(()=>{});else track.pause()}
   function unlock(){if(unlocked)return;unlocked=true;track=new Audio('assets/audio/adventure.mp3');track.loop=true;track.preload='auto';for(const [id,file] of Object.entries(files)){clips[id]={next:0,pool:Array.from({length:id==='heart'||id==='power'?3:1},()=>{const a=new Audio('assets/audio/'+file+'.mp3');a.preload='auto';return a})}}sync()}
-  function play(id){if(!effectsOn||!unlocked||document.hidden||!clips[id])return;const clip=clips[id],a=clip.pool[clip.next++%clip.pool.length];a.volume=id==='heart'?.075:id==='lane'?.22:id==='click'?.32:id==='gateFire'?.65:id==='gateGuard'?.92:.60;try{a.currentTime=0;a.play().catch(()=>{})}catch{}}
+  function play(id){if(!effectsOn||!unlocked||document.hidden||!clips[id])return;const clip=clips[id],a=clip.pool[clip.next++%clip.pool.length];a.volume=id==='heart'?.075:id==='lane'?.22:id==='click'?.32:id==='gateFire'?.65:(id==='gateGuard'||id==='kingVoice')?.92:.60;try{a.currentTime=0;a.play().catch(()=>{})}catch{}}
   function stop(id){for(const a of clips[id]?.pool||[]){suspended.delete(a);try{a.pause();a.currentTime=0}catch{}}}
-  function stopSpeech(){stop('gateGuard')}
+  function stopSpeech(){stop('gateGuard');stop('kingVoice')}
   function stopScene(){for(const id of sceneClips)stop(id)}
   function suspendScene(){for(const id of sceneClips)for(const a of clips[id]?.pool||[]){if(!a.paused&&!a.ended){suspended.add(a);a.pause()}}}
   function resumeScene(){for(const a of suspended){if(mode==='gateScene'&&effectsOn&&!document.hidden)a.play().catch(()=>{});}suspended.clear()}

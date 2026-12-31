@@ -23,4 +23,9 @@ audio.stopSpeech();assert.equal(guard.paused,true);assert.equal(guard.currentTim
 audio.play('gateGuard');toggle.cb();assert.equal(guard.paused,true);audio.play('gateGuard');assert.equal(guard.starts,3);
 toggle.cb();audio.play('gateGuard');audio.setMode('run');assert.equal(guard.paused,true);
 assert.ok(fs.statSync(__dirname+'/../assets/audio/gate-guard.mp3').size>1000);
-console.log('Gate audio: unlock, cue, volume, visibility, skip, mute, mode exit, and asset OK.');
+audio.setMode('gateScene');const king=clips.find(a=>a.src.endsWith('/king-voice.mp3'));assert.ok(king);audio.play('kingVoice');assert.equal(king.starts,1);assert.equal(king.volume,.92);
+king.currentTime=1.2;document.hidden=true;events.visibilitychange();assert.equal(king.paused,true);
+document.hidden=false;events.visibilitychange();assert.equal(king.currentTime,1.2);assert.equal(king.starts,2);
+audio.stopSpeech();assert.equal(king.paused,true);assert.equal(king.currentTime,0);
+assert.ok(fs.statSync(__dirname+'/../assets/audio/king-voice.mp3').size>1000);
+console.log('Gate and king audio: unlock, cue, volume, visibility, skip, mute, mode exit, and asset OK.');

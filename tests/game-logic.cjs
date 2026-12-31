@@ -2,13 +2,13 @@ const fs=require('fs'), vm=require('vm'), assert=require('assert/strict');
 const source=fs.readFileSync(__dirname+'/../game.js','utf8');
 const node=()=>({classList:{add(){},remove(){},toggle(){}},style:{},dataset:{},append(){},querySelector(){return node()},addEventListener(){},getContext(){return null},setPointerCapture(){}});
 const elements=new Map();const context=vm.createContext({location:new URL(process.env.CROWN_TEST_URL||'https://2700noah-wq.github.io/crown-run/'),document:{getElementById(id){if(!elements.has(id))elements.set(id,node());return elements.get(id)},querySelectorAll(){return []},createElement:node},window:{addEventListener(){}},localStorage:{getItem(){return null},setItem(){}},alert(){},performance:{now:()=>0},requestAnimationFrame(){},console});
-vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../abilities.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../rescue.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../quality.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../polish.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../avatar.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../dragos.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../journey.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../gate-scene.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
+vm.runInContext(fs.readFileSync(__dirname+'/../powerups.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../graphics.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../collectibles.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../abilities.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../rescue.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../quality.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../polish.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../avatar.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../dragos.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../journey.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../gate-scene.js','utf8'),context);vm.runInContext(fs.readFileSync(__dirname+'/../king-scene.js','utf8'),context);vm.runInContext(source,context);const run=code=>vm.runInContext(code,context);const tests=[];function check(name,fn){try{let v=fn();tests.push({name,pass:true,result:v})}catch(e){tests.push({name,pass:false,result:e.message})}}
 function m(exp,actual){assert.ok(Math.abs(exp-actual)<0.02,`expected ${exp}, got ${actual}`)}
 check('start / menu / restart reset',()=>{run('start(); distance=100; die();');assert.equal(run('mode'),'dead');run('start()');assert.equal(run('mode'),'run');assert.equal(run('distance'),0);run('menu()');assert.equal(run('mode'),'menu')});
 check('10 -> 12 -> 14.4 m/s, no obstacle/boost',()=>{run('start(); nextGroup=100000; objects=[];');const a=run('speed');run('for(let i=0;i<140;i++)update(.05)');const b=run('speed');run('for(let i=0;i<140;i++)update(.05)');const c=run('speed');m(10,a);m(12,b);m(14.4,c);return [a,b,c]});
 check('normal zone speed braking from 740m to 25m/s',()=>{run('start(); stage=3;local=740;speed=30;nextGroup=1e6;objects=[];');const speeds=[];let last=run('speed');while(run('stage')===3){run('update(.05)');let s=run('speed');assert.ok(s<=last+.01);last=s;speeds.push(s)}m(25,last);return [speeds[0],speeds[Math.floor(speeds.length/2)],last]});
 check('castle entry pauses via cinematic then flows automatically at 25',()=>{run('start();stage=0;local=799;speed=30;nextGroup=1e6;objects=[];update(.05);');assert.equal(run('mode'),'gateScene');assert.equal(run('stage'),0);run('for(let i=0;i<385;i++)update(.025)');assert.equal(run('mode'),'run');assert.equal(run('stage'),1);m(25,run('speed'))});
-check('second king cutscene continues at 25 on entering desert',()=>{run('start();stage=6;local=799;speed=30;nextGroup=1e6;objects=[];update(.05);');assert.equal(run('mode'),'run');assert.equal(run('stage'),7);m(25,run('speed'))});
+check('second king cutscene continues at 25 on entering desert',()=>{run('start();stage=6;local=799;speed=30;nextGroup=1e6;objects=[];update(.05);');assert.equal(run('mode'),'gateScene');assert.equal(run('stage'),6);run('for(let i=0;i<345;i++)update(.025)');assert.equal(run('mode'),'run');assert.equal(run('stage'),7);m(25,run('speed'))});
 check('desert cap 40 and no braking across 800m or dimension start/end',()=>{run('start();stage=7;local=799;speed=40;nextGroup=1e6;objects=[];update(.05);');assert.equal(run('stage'),7);m(40,run('speed'));run('activate("rift")');m(40,run('speed'));run('dimensionTime=.02;nextGroup=1e6;objects=[];update(.05);');assert.equal(run('mode'),'run');m(40,run('speed'))});
 check('one direct side movement changes lane by one, jump/slide/reset',()=>{run('start(); input(80,0)');assert.equal(run('lane'),2);run('input(0,-80)');assert.equal(run('jump'),.8);run('input(0,80)');assert.equal(run('slide'),.85);assert.equal(run('jump'),0)});
 check('project-subpath assets exist',()=>{const html=fs.readFileSync(__dirname+'/../index.html','utf8');for(const m of html.matchAll(/(?:src|href)="([^"]+)"/g))assert.ok(fs.existsSync(__dirname+'/../'+m[1]),m[1]);return 'relative index asset references exist'});
@@ -375,5 +375,27 @@ check('1.2 demo, early skip, and both cinematic timelines are safe',()=>{
  run('menu();save.hearts=722;save.best=360;beginGateScene(true);updateGateScene(2);finishGateScene()');assert.equal(run('mode'),'menu');assert.equal(run('page'),'updates');assert.equal(run('save.hearts'),722);assert.equal(run('save.best'),360);
  run('start();stage=5;local=800;transition();finishGateScene();finishGateScene()');assert.equal(run('stage'),6);assert.equal(run('mode'),'run');
  for(const dragon of [true,false]){const sequence=run('Array.from({length:97},(_,i)=>gateFrames(i/10,'+dragon+'))');assert.ok(sequence.every((f,i)=>f.burn>=0&&f.burn<=1&&(!i||f.burn>=sequence[i-1].burn)));assert.equal(sequence[0].burn,0);assert.equal(sequence[96].burn,1);}
+});
+check('1.2 king encounters pause the runner, preserve inventory and reach the original destinations',()=>{
+ for(const z of [1,6])for(const skin of ['prince','dragos']){
+  run('start();stage='+z+';save.selected="'+skin+'";local=799;distance=800*(stage+1)-1;speed=25;nextGroup=1e6;objects=[];active.rose=4;update(.05)');
+  assert.equal(run('mode'),'gateScene');assert.equal(run('gateScene.kind'),'king');assert.equal(run('gateScene.finalEncounter'),z===6);
+  const old=run('JSON.stringify([distance,local,sim,runHearts,active.rose,stage,speed])');
+  run('for(let i=0;i<300;i++)update(.025);input(-1,0)');
+  assert.equal(run('JSON.stringify([distance,local,sim,runHearts,active.rose,stage,speed])'),old);
+  assert.equal(run('gateScene.cues.has("king-line")'),z===1);assert.equal(run('gateScene.cues.has("king-portal")'),z===1);
+  run("for(let i=0;i<130&&mode==='gateScene';i++)update(.025)");assert.equal(run('stage'),z+1);assert.equal(run('mode'),'run');assert.equal(run('gateScene'),null);
+ }
+});
+check('1.2 king previews, skip, guard restoration and effect stages',()=>{
+ run('menu();save.hearts=722;save.best=360;beginGateScene(true,"king");updateGateScene(4.10)');
+ assert.equal(run('$("gateSubtitle").textContent'),'Meine Zeit ist noch nicht gekommen.');
+ run('finishGateScene();finishGateScene()');assert.equal(run('mode'),'menu');assert.equal(run('page'),'updates');assert.equal(run('save.hearts'),722);assert.equal(run('save.best'),360);
+ run('beginGateScene(true,"king",true);updateGateScene(4.10)');assert.equal(run('gateScene.finalEncounter'),true);assert.equal(run('gateScene.cues.has("king-line")'),false);run('finishGateScene()');
+ run('start();stage=1;local=800;transition();finishGateScene();finishGateScene()');assert.equal(run('stage'),2);
+ for(const final of [true,false]){
+  const f=run('kingFrame(3.15,'+final+')');assert.equal(f.shield>0,!final);
+  const p=run('kingFrame(8.5,'+final+')');assert.equal(p.portal>0,!final);assert.equal(p.stagger>0,final);assert.equal(p.escape>0,final);
+ }
 });
 console.log(JSON.stringify(tests,null,2));if(tests.some(t=>!t.pass))process.exitCode=1;

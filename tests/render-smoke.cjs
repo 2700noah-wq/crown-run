@@ -14,7 +14,7 @@ function el(tag='div'){
 }
 const world=el('canvas');elements.set('world',world);
 const context=vm.createContext({document:{getElementById(id){if(!elements.has(id))elements.set(id,el());return elements.get(id)},querySelectorAll(){return []},createElement:el},window:{devicePixelRatio:1,addEventListener(){}},devicePixelRatio:1,localStorage:{getItem(){return null},setItem(){}},performance:{now:()=>0},requestAnimationFrame(){},location:new URL('https://raw.githack.com/2700noah-wq/crown-run/test/index.html'),console});
-for(const f of ['powerups.js','graphics.js','collectibles.js','abilities.js','rescue.js','quality.js','polish.js','journey.js','visuals.js','avatar.js','dragos.js','gate-scene.js','game.js'])vm.runInContext(fs.readFileSync(root+'/'+f,'utf8'),context,{filename:f});
+for(const f of ['powerups.js','graphics.js','collectibles.js','abilities.js','rescue.js','quality.js','polish.js','journey.js','visuals.js','avatar.js','dragos.js','gate-scene.js','king-scene.js','game.js'])vm.runInContext(fs.readFileSync(root+'/'+f,'utf8'),context,{filename:f});
 const run=code=>vm.runInContext(code,context);
 const grid=createCanvas(W*3,H*3),g=grid.getContext('2d');
 for(let zone=0;zone<9;zone++){
@@ -48,4 +48,12 @@ console.log('Real Canvas: ignition, flames, collapse, smoke passed.');
  if(process.env.CROWN_GATE_IMAGE)fs.writeFileSync(process.env.CROWN_GATE_IMAGE,contact.toBuffer('image/png'));
  const portrait=createCanvas(390,720);context.pic=portrait;run('drawGateCinematic(pic.getContext("2d"),390,720,5.75,"dragos",sceneBG)');assert.ok(portrait.toBuffer('image/png').length>10000);if(process.env.CROWN_GATE_PORTRAIT)fs.writeFileSync(process.env.CROWN_GATE_PORTRAIT,portrait.toBuffer('image/png'));
  console.log('Real Canvas: 14 cinematic frames (both heroes), portrait scene and original castle artwork passed.');
+ context.throneBG=await loadImage(root+'/assets/throne-hall.webp');context.kingSprite=await loadImage(root+'/assets/king.webp');run('kingArt=kingSprite');
+ const kingFrames=[.8,2.65,3.2,4.7,7.5,8.35],kingGrid=createCanvas(w*kingFrames.length,h*4),kg=kingGrid.getContext('2d');
+ for(const [row,[id,final]] of [['prince',false],['dragos',false],['prince',true],['dragos',true]].entries()){
+  for(const [i,t] of kingFrames.entries()){const pic=createCanvas(w,h);context.pic=pic;run('drawKingCinematic(pic.getContext("2d"),'+w+','+h+','+t+','+JSON.stringify(id)+','+final+',throneBG)');assert.ok(pic.toBuffer('image/png').length>10000);kg.drawImage(pic,i*w,row*h)}
+ }
+ if(process.env.CROWN_KING_IMAGE)fs.writeFileSync(process.env.CROWN_KING_IMAGE,kingGrid.toBuffer('image/png'));
+ const kp=createCanvas(390,720);context.pic=kp;run('drawKingCinematic(pic.getContext("2d"),390,720,4.7,"prince",false,throneBG)');assert.ok(kp.toBuffer('image/png').length>10000);if(process.env.CROWN_KING_PORTRAIT)fs.writeFileSync(process.env.CROWN_KING_PORTRAIT,kp.toBuffer('image/png'));
+ console.log('Real Canvas: 24 king cinematic frames and portrait passed.');
 })().catch(e=>{console.error(e);process.exitCode=1});
