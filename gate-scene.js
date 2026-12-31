@@ -29,12 +29,12 @@ function updateGateScene(dt){
  if(!gateScene||document.hidden)return;
  gateScene.elapsed=Math.min(gateSceneDuration,gateScene.elapsed+dt);
  const t=gateScene.elapsed,dragon=gateScene.character==='dragos';
- if(t>=1.4)gateCue('guard',()=>window.CrownAudio?.speak?.(gateGuardLine,'guard'));
- if(t>=4.03&&!dragon)gateCue('hero',()=>window.CrownAudio?.speak?.(gateHeroLine,gateScene.character));
+ if(t>=1.3)gateCue('guard',()=>sound('gateGuard'));
+ if(t>=3.90&&!dragon)gateCue('hero',()=>{}); // The spell remains captioned; no synthetic device voice.
  if(t>=4.66)gateCue('attack',()=>sound('power'));
  if(t>=(dragon?4.95:5.16))gateCue('impact',()=>sound('gateFire'));
  
- const [speaker,line]=t>=1.35&&t<3.42?['Wache',gateGuardLine]:t>=3.9&&t<4.78&&!dragon?[(chars.find(c=>c[0]===gateScene.character)||[])[1]||'Spieler',gateHeroLine]:['',''];
+ const [speaker,line]=t>=1.3&&t<3.92?['Wache',gateGuardLine]:t>=3.92&&t<4.90&&!dragon?[(chars.find(c=>c[0]===gateScene.character)||[])[1]||'Spieler',gateHeroLine]:['',''];
  const key=speaker+'|'+line;if(key!==gateLastCaption){gateLastCaption=key;$('gateSpeaker').textContent=speaker;$('gateSubtitle').textContent=line;$('gateDialogue').classList.toggle('hidden',!line)}
  if(t>=gateSceneDuration)finishGateScene();
 }
