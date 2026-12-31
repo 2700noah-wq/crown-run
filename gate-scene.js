@@ -12,7 +12,7 @@ function gateFrames(t,dragon){
 function preloadGateBackdrop(){if(!gateBackdrop&&typeof Image!=='undefined'){gateBackdrop=new Image();gateBackdrop.src='assets/castle-gate.webp';gateGuardArt=new Image();gateGuardArt.src='assets/castle-guard.webp'}}
 function clearGateScene(){if(gateScene){window.CrownAudio?.stopSpeech?.();window.CrownAudio?.stop?.('gateFire')}gateScene=null;gateLastCaption='';$('gateScene').classList.add('hidden')}
 function beginGateScene(demo=false,kind='gate',finalEncounter=false){
- if(gateScene)return;preloadGateBackdrop();if(kind==='king')preloadKingArt();
+ if(gateScene)return;preloadGateBackdrop();preloadCinematicArt();if(kind==='king')preloadKingArt();
  gateScene={elapsed:0,demo,kind,finalEncounter:kind==='king'&&(finalEncounter||(!demo&&stage===6)),oldStage:stage,character:save.selected,cues:new Set()};
  $('gateScene').setAttribute?.('aria-label',kind==='king'?'König-Zwischensequenz':'Schlosstor-Zwischensequenz');$('gateCanvas').setAttribute?.('aria-label',kind==='king'?'Animierte Thronsaal-Szene':'Animierte Schlosstor-Szene');
  gateLastCaption='';touch=null;clearJourney();mode='gateScene';
@@ -46,7 +46,7 @@ function updateGateScene(dt){
 }
 function gateCamera(t,portrait){
  // Three flowing dollies: establishing shot, guard close-up, then hero and gate.
- const wide={x:800,y:450,z:portrait?1.08:1},guard={x:790,y:309,z:portrait?2.45:2.20},hero={x:655,y:641,z:portrait?1.48:1.55},impact={x:portrait?735:786,y:580,z:portrait?1.18:1.12},entry={x:800,y:580,z:portrait?1.52:1.30};
+ const wide={x:800,y:450,z:portrait?1.08:1},guard={x:790,y:287,z:portrait?2.72:2.48},hero={x:635,y:650,z:portrait?1.76:1.8},impact={x:portrait?735:786,y:580,z:portrait?1.18:1.12},entry={x:800,y:580,z:portrait?1.52:1.30};
  const seq=[[0,wide],[.9,wide],[1.45,guard],[3.05,guard],[3.65,hero],[4.47,hero],[5.16,impact],[7.55,impact],[9.1,entry],[9.6,entry]];
  for(let i=1;i<seq.length;i++)if(t<=seq[i][0]){const a=seq[i-1],b=seq[i],f=gateEase((t-a[0])/(b[0]-a[0]));return {x:gateMix(a[1].x,b[1].x,f),y:gateMix(a[1].y,b[1].y,f),z:gateMix(a[1].z,b[1].z,f)}}
  return entry;
@@ -70,7 +70,10 @@ function paintWoodGate(c,f){
   if(drop>.985)continue;
   const g=c.createLinearGradient(x,0,x+22,0);g.addColorStop(0,'#291c13');g.addColorStop(.2,char>.55?'#48251a':'#82502e');g.addColorStop(.55,char>.55?'#2d1f1b':'#b37a42');g.addColorStop(.92,'#56351e');g.addColorStop(1,'#1c130e');
   c.save();c.globalAlpha=1-drop; c.translate(x+10.5,725+drop*115);c.rotate((i%2?1:-1)*drop*(.17+gateRandom(i)*.45));c.translate(-x-10.5,-725);
-  c.fillStyle=g;c.fillRect(x,400,21,330);c.strokeStyle='#2d1e15aa';c.lineWidth=1.6;
+  c.fillStyle=g;c.fillRect(x,400,21,330);
+  for(let j=0;j<15;j++){const yy=410+gateRandom(i*24+j)*310,xx=x+gateRandom(i*79+j)*17;const len=9+gateRandom(i*19+j)*19;
+   c.strokeStyle=j%3===0?'#e4b37927':'#21171234';c.lineWidth=.6;c.beginPath();c.moveTo(xx,yy);c.bezierCurveTo(xx-1.6,yy+len*.28,xx+1.6,yy+len*.64,xx,yy+len);c.stroke()}
+  c.strokeStyle='#2d1e15aa';c.lineWidth=1.6;
   for(let n=0;n<3;n++){const q=x+4+n*5+gateRandom(i*5+n)*2;c.beginPath();c.moveTo(q,435);c.bezierCurveTo(q-3,530,q+4,625,q,725);c.stroke()}
   for(const yy of [548,645]){c.fillStyle='#362f2b';c.fillRect(x,yy,21.5,14);c.fillStyle='#96816b';c.fillRect(x,yy,21.5,2);c.fillStyle='#c8ab80';c.beginPath();c.arc(x+10.5,yy+7,2.4,0,Math.PI*2);c.fill()}
   if(char>.05){c.strokeStyle='rgba(255,111,30,'+(char*(1-drop))+')';c.lineWidth=2+char*2;c.beginPath();let yy=465+gateRandom(i+12)*80;c.moveTo(x+10,yy);c.lineTo(x+5,yy+30);c.lineTo(x+14,yy+55);c.lineTo(x+8,yy+107);c.lineTo(x+15,yy+145);c.stroke()}
@@ -107,7 +110,7 @@ function paintGateGuard(c,t,f){
  if(gateGuardArt&&(gateGuardArt.complete===undefined||gateGuardArt.complete)&&gateGuardArt.width){
   const gesture=f.guard,retreat=gateEase((t-f.hit)/.65),rise=2+gesture*7+Math.sin(t*11)*gesture*1.6-retreat*25;
   c.save();c.beginPath();c.rect(704,181,160,174);c.clip();c.translate(781,356-rise);c.rotate(-.045*gesture+.017*Math.sin(t*6)*gesture);
-  const width=124+gesture*6,height=width*gateGuardArt.height/gateGuardArt.width;c.drawImage(gateGuardArt,-width/2,-height,width,height);c.restore();return;
+  const width=124+gesture*6,height=width*gateGuardArt.height/gateGuardArt.width;paintCinematicSprite(c,gateGuardArt,0,0,width,height,t,{sway:1.5+gesture*.4,lean:-.015*gesture,light:.1});c.restore();return;
  }
  const p=gateStandingPose(t,0),gesture=f.guard;
  p.arms[1].elbow=[.46,1.40,.17];p.arms[1].hand=[.50,1.20-.16*gesture,.15+.42*gesture];
@@ -179,13 +182,13 @@ function drawGateCinematic(c,w,h,t,id,background=gateBackdrop){
  const shake=(t>=f.hit&&t<f.hit+.44)?Math.sin((t-f.hit)*76)*5*(1-(t-f.hit)/.44):0;
  c.translate(-Math.max(marginX,Math.min(1600-marginX,cam.x))+shake,-Math.max(marginY,Math.min(900-marginY,cam.y))+shake*.6);
  if(background&&(background.complete===undefined||background.complete)&&background.width)c.drawImage(background,0,0,1600,900);else fallbackCastle(c);
- paintWoodGate(c,f);paintGateGuard(c,t,f);
+ cinematicDust(c,t,false,f.flame);paintWoodGate(c,f);paintGateGuard(c,t,f);
  const x=gateMix(560,800,f.approach),ground=gateMix(822,716,f.approach),scale=gateMix(id==='dragos'?137:117,46,f.approach),angle=gateMix(1.05,Math.PI,f.approach);
- c.save();const shadow=c.createRadialGradient(x,ground,0,x,ground,scale*.91);shadow.addColorStop(0,'#17140fb0');shadow.addColorStop(1,'#17140f00');artOval(c,x,ground,scale*.91,scale*.19,shadow);c.restore();
- const light=f.flame*.17,shade=v=>{if(light<=0)return v;const a=customColor(v,[.5,.5,.5]);return '#'+a.map((k,i)=>Math.round(Math.min(1,k+light*[1,.45,.12][i])*255).toString(16).padStart(2,'0')).join('')};
- paintCustomAvatar(c,gateHeroParts(id,t,f),x,ground,scale,angle,shade,.13);
- const origin=id==='dragos'?[x+scale*.85,ground-scale*1.19]:[x+scale*.66,ground-scale*1.48];paintGateParticles(c,f,origin);
+ cinematicShadow(c,x,ground,scale,id==='dragos');
+ const origin=cinematicHero(c,id,t,{...f,releaseAge:Math.max(0,t-4.45)},x,ground,scale,angle,f.flame*.85+f.charge*.3);
+ paintGateParticles(c,f,origin);
  c.restore();
+ cinematicGrade(c,left,top,frameW,frameH,f.flame,0);
  // Optical vignette and fade, independent from the HUD/game render.
  c.save();c.beginPath();c.rect(left,top,frameW,frameH);c.clip();const vig=c.createRadialGradient(w/2,top+frameH*.49,frameH*.20,w/2,top+frameH*.49,Math.max(frameH,frameW)*.66);vig.addColorStop(0,'#0c090600');vig.addColorStop(1,'#0c0906ac');c.fillStyle=vig;c.fillRect(left,top,frameW,frameH);c.globalAlpha=f.fade;c.fillStyle='#080e10';c.fillRect(left,top,frameW,frameH);c.restore();
 }

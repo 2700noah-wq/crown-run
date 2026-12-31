@@ -1,11 +1,13 @@
 /* Crown Run 1.2 — throne hall, same paused cinematic clock as castle gate. */
 const kingLine='Meine Zeit ist noch nicht gekommen.';
 const kingDuration=10.6, kingReturnDuration=8.6;
-let throneBackdrop=null,kingArt=null;
+let throneBackdrop=null,kingArt=null,kingShieldArt=null,kingKneelArt=null;
 function preloadKingArt(){
  if(!throneBackdrop&&typeof Image!=='undefined'){
   throneBackdrop=new Image();throneBackdrop.src='assets/throne-hall.webp';
   kingArt=new Image();kingArt.src='assets/king.webp';
+  kingShieldArt=new Image();kingShieldArt.src='assets/cinematic/king-shield.webp';
+  kingKneelArt=new Image();kingKneelArt.src='assets/cinematic/king-kneel.webp';
  }
 }
 function kingSceneDuration(finalEncounter){return finalEncounter?kingReturnDuration:kingDuration}
@@ -31,7 +33,7 @@ function kingCues(scene,t){
  return ['',''];
 }
 function throneCamera(t,portrait,final){
- const wide={x:805,y:449,z:1.04},duel={x:796,y:552,z:portrait?1.31:1.24},royal={x:1047,y:430,z:portrait?2.45:1.92},rift={x:548,y:548,z:portrait?1.5:1.37},exit={x:806,y:517,z:1.12};
+ const wide={x:805,y:449,z:1.04},duel={x:779,y:575,z:portrait?1.32:1.42},royal={x:1047,y:422,z:portrait?2.48:2.15},rift={x:548,y:548,z:portrait?1.5:1.37},exit={x:806,y:517,z:1.12};
  const k=final?[[0,wide],[.75,wide],[1.5,duel],[3.17,duel],[3.95,royal],[5.05,royal],[5.85,duel],[8.6,exit]]:
  [[0,wide],[.75,wide],[1.5,duel],[3.18,duel],[3.85,royal],[6.83,royal],[7.49,rift],[9.6,rift],[10.6,rift]];
  for(let i=1;i<k.length;i++)if(t<=k[i][0]){
@@ -46,24 +48,28 @@ function fallbackThrone(c){
  artPoly(c,[[700,570],[1090,570],[1500,900],[100,900]],'#672732');c.fillStyle='#654739';c.fillRect(945,337,186,242);c.fillStyle='#c5a35b';c.fillRect(948,340,180,7);c.fillStyle='#852d37';c.fillRect(969,356,138,178);
 }
 function paintKing(c,f){
- const t=f.t,baseX=1054,baseY=665,x=baseX+f.stagger*86+f.recoil*11,y=baseY+f.stagger*48,scale=1-f.stagger*.13;
- c.save();c.translate(x,y);c.rotate(f.stagger*.63+f.recoil*.11+Math.sin(t*2)*.006);c.scale(scale,scale);
- const shade=c.createRadialGradient(0,0,0,0,0,113);shade.addColorStop(0,'#14101490');shade.addColorStop(1,'#14101400');artOval(c,0,0,113,22,shade);
- if(kingArt&&kingArt.width&&(kingArt.complete===undefined||kingArt.complete)){
-  const h=315,w=h*kingArt.width/kingArt.height;
-  c.drawImage(kingArt,-w*.5,-h+Math.sin(t*2.7)*1.6,w,h);
+ const t=f.t,baseX=1054,baseY=665,x=baseX+f.stagger*28+f.recoil*8,y=baseY;
+ cinematicShadow(c,x,y,145,false,1);
+ if(cinemaReady(kingArt)){
+  const h=315,guard=cinemaReady(kingShieldArt)?cinemaWeight(f.shield):0,fall=cinemaReady(kingKneelArt)?cinemaWeight(f.stagger):0;
+  if(guard>.001)paintCinematicSprite(c,kingShieldArt,x,y,h*kingShieldArt.width/kingShieldArt.height,h,t,{alpha:guard,light:.5*f.shield,sway:.35,lean:-.015*f.shield});
+  if(fall>.001)paintCinematicSprite(c,kingKneelArt,x+10,y,h*kingKneelArt.width/kingKneelArt.height,h,t,{alpha:fall,light:f.recoil*.50,sway:.35});
+  const alpha=(1-guard)*(1-fall);
+  if(alpha>.001)paintCinematicSprite(c,kingArt,x,y,h*kingArt.width/kingArt.height,h,t,{alpha,sway:1,light:f.recoil*.35,lean:f.recoil*.07+(cinemaReady(kingKneelArt)?0:f.stagger*.36)});
  }else{
+  c.save();c.translate(x,y);c.rotate(f.stagger*.45+f.recoil*.11);
   const p=gateStandingPose(t,f.shield*.6);
   const parts=customAvatarParts(p,{...defaults.custom,sex:'Männlich',style:'Kurz',hair:'#d8d1c7',beard:'Kurz',skin:'#bd997e',muscle:18},['robe','crown','cape'],t);
   for(const a of parts)if(['waist','upper-torso','chest','shoulders','upper-arm','pauldron'].includes(a.tag)||a.tag.startsWith('cape'))a.color=[.56,.075,.10];
-  paintCustomAvatar(c,parts,0,0,125,-1.05,v=>v,.08);
+  paintCustomAvatar(c,parts,0,0,125,-1.05,v=>v,.08);c.restore();
  }
- c.restore();
 }
 function paintKingShield(c,f){
  if(!f.shield)return;const t=f.t,x=978,y=496,r=132,alpha=f.shield;
  c.save();c.globalAlpha=alpha;c.globalCompositeOperation='screen';
  const gr=c.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'#9ccfff05');gr.addColorStop(.75,'#8bd3ff28');gr.addColorStop(.91,'#b3e8ff80');gr.addColorStop(1,'#638fff00');c.fillStyle=gr;c.beginPath();c.ellipse(x,y,r*.54,r,0,0,Math.PI*2);c.fill();
+ c.save();c.beginPath();c.ellipse(x,y,r*.49,r*.92,0,0,Math.PI*2);c.clip();c.lineWidth=1;c.strokeStyle='#96dbff42';
+ for(let row=-4;row<=4;row++)for(let col=-3;col<=3;col++){const xx=x+col*23+(row%2?11.5:0),yy=y+row*25;c.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3,px=xx+Math.cos(a)*13,py=yy+Math.sin(a)*14;i?c.lineTo(px,py):c.moveTo(px,py)}c.closePath();c.stroke()}c.restore();
  c.strokeStyle='#d5efff';c.shadowColor='#65bfff';c.shadowBlur=15;c.lineWidth=2.8;c.beginPath();c.ellipse(x,y,r*.48,r*.92,0,0,Math.PI*2);c.stroke();
  for(let i=0;i<8;i++){const a=i*Math.PI/4+t*.65,u=x+Math.cos(a)*r*.43,v=y+Math.sin(a)*r*.84;gateGlow(c,u,v,8,'#b5e9ff',.85)}
  c.restore();
@@ -92,8 +98,10 @@ function paintThronePortal(c,f,front=false){
  if(!f.portal)return;
  const t=f.t,x=422,y=526,rx=104*f.portal,ry=190*f.portal;
  c.save();c.globalCompositeOperation='screen';c.globalAlpha=f.portal;
- if(!front){const g=c.createRadialGradient(x,y,0,x,y,ry);g.addColorStop(0,'#0e122b');g.addColorStop(.2,'#192b46');g.addColorStop(.64,'#565ec466');g.addColorStop(1,'#8485f900');c.fillStyle=g;artOval(c,x,y,rx*1.35,ry*1.23,g);}
+ if(!front){c.globalCompositeOperation='source-over';const g=c.createRadialGradient(x,y,0,x,y,ry);g.addColorStop(0,'#0e122b');g.addColorStop(.2,'#192b46');g.addColorStop(.64,'#565ec466');g.addColorStop(1,'#8485f900');c.fillStyle=g;artOval(c,x,y,rx*1.35,ry*1.23,g);c.globalCompositeOperation='screen';}
  c.shadowColor='#a7a5ff';c.shadowBlur=front?13:24;
+ for(let j=0;j<9;j++){const a=t*1.1+j*Math.PI*2/9;c.strokeStyle=j%3===0?'#def6ff88':'#9a8dff50';c.lineWidth=1.6+(j%3);c.beginPath();for(let i=0;i<27;i++){const u=i/26,theta=a+u*1.7,r=.48+u*.65,xx=x+Math.cos(theta)*rx*r,yy=y+Math.sin(theta)*ry*r;i?c.lineTo(xx,yy):c.moveTo(xx,yy)}c.stroke()}
+ 
  for(let j=0;j<5;j++){c.strokeStyle=['#7b66ff','#958dff','#c6d9ff','#a5f8ff','#6351d5'][j];c.lineWidth=2.5+j*.7;c.beginPath();c.ellipse(x,y,rx*(1+j*.038),ry*(.92+j*.034),.055*Math.sin(t*3+j),t*1.4+j*.7,t*1.4+j*.7+Math.PI*(front?.71:1.58));c.stroke()}
  for(let i=0;i<35;i++){const a=i*2.399+t*(1.8+i%3*.45),q=(t*.76+i/35)%1;gateGlow(c,x+Math.cos(a)*rx*(.79+q*.5),y+Math.sin(a)*ry*(.81+q*.27),3+q*4,i%3?'#aab2ff':'#e6faff',.6*(1-q))}
  c.restore();
@@ -108,18 +116,17 @@ function drawKingCinematic(c,w,h,t,id,final=false,background=throneBackdrop){
  const shake=(t>=f.hit&&t<f.hit+.4)?Math.sin((t-f.hit)*71)*4*(1-(t-f.hit)/.4):0;
  c.translate(-Math.max(mx,Math.min(1600-mx,cam.x))+shake,-Math.max(my,Math.min(900-my,cam.y))+shake*.4);
  if(background&&background.width&&(background.complete===undefined||background.complete))c.drawImage(background,0,0,1600,900);else fallbackThrone(c);
- // Floating dust in window light; the actors and all effects share world coordinates.
- c.save();for(let i=0;i<35;i++){const x=gateRandom(i+500)*1600,y=gateRandom(i+510)*740+Math.sin(t*.8+i)*12;gateGlow(c,x,y,2.4,'#ffe7b0',.18)}c.restore();
+ cinematicDust(c,t,true,f.recoil);
  paintKing(c,f);paintThronePortal(c,f);
  const x=gateMix(541,422,f.pull)+f.escape*595,ground=gateMix(810,620,f.pull)-f.escape*140,scale=(id==='dragos'?142:125)*(1-f.pull*.77-f.escape*.44);
- const stance={charge:f.charge,approach:f.escape,dragon:id==='dragos',t,release:gateEase((t-2.12)/.3)};
+ const stance={charge:f.charge,approach:f.escape,dragon:id==='dragos',t,release:gateEase((t-2.12)/.3),releaseAge:Math.max(0,t-2.23)};
  c.save();c.globalAlpha=1-f.pull*.97;
- const shadow=c.createRadialGradient(x,ground,0,x,ground,scale);shadow.addColorStop(0,'#100d169b');shadow.addColorStop(1,'#100d1600');artOval(c,x,ground,scale,scale*.18,shadow);
- paintCustomAvatar(c,gateHeroParts(id,t,stance),x,ground,scale,1.05+f.escape*1.3,v=>v,.12);c.restore();
- const origin=id==='dragos'?[x+scale*.85,ground-scale*1.19]:[x+scale*.66,ground-scale*1.48];
+ cinematicShadow(c,x,ground,scale,id==='dragos');
+ const origin=cinematicHero(c,id,t,stance,x,ground,scale,1.05+f.escape*1.3,Math.max(f.charge*.55,f.portal*.35,f.recoil*.5));c.restore();
  throneAttack(c,f,origin,id==='dragos');paintKingShield(c,f);paintThronePortal(c,f,true);
  if(final&&f.escape>0){c.save();c.globalCompositeOperation='screen';gateGlow(c,1250,560,270,'#ffdc9b',f.escape*.27);c.restore()}
  c.restore();
+ cinematicGrade(c,left,top,fw,fh,f.finalEncounter?f.recoil:0,Math.max(f.portal,f.shield));
  c.save();c.beginPath();c.rect(left,top,fw,fh);c.clip();
  const vig=c.createRadialGradient(w/2,top+fh*.49,fh*.22,w/2,top+fh*.49,Math.max(fh,fw)*.7);vig.addColorStop(0,'#07040b00');vig.addColorStop(1,'#07040bb0');c.fillStyle=vig;c.fillRect(left,top,fw,fh);
  c.globalAlpha=f.fade;c.fillStyle=final?'#e1ba7e':'#10101b';c.fillRect(left,top,fw,fh);c.restore();
