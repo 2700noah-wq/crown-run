@@ -37,6 +37,10 @@ function renderFallback(t){
   const oval=(p,rx,ry,col)=>ellipse(...screen(p),scale*rx,scale*ry,col);
   const shadowY=ground-currentRampHeight()*scale,sg=c.createRadialGradient(x,shadowY,1,x,shadowY,scale*.65);sg.addColorStop(0,'#13201885');sg.addColorStop(1,'#13201800');ellipse(x,shadowY,scale*(.65-.15*pose.air),scale*.17,sg);
   if(pose.sliding>.25){for(let i=0;i<8;i++){const f=(sim*5+i/8)%1;c.globalAlpha=opacity*(1-f)*.45;ellipse(x+Math.sin(i*2.7)*scale*(.3+f*.4)-f*scale*.14,ground+f*scale*.30,scale*(.10+f*.18),scale*(.04+f*.06),'#dfc39b')}c.globalAlpha=opacity}
+  if(id==='custom'){
+    paintCustomAvatar(c,customAvatarParts(pose,save.custom,save.equip),x,ground,scale,Math.PI-.26,phoenixTintHex,.30);
+    c.restore();paintAbilities2D(c,pose,screen,project,pickupUnit);paintPickupEffects2D(c,project,pickupUnit);return;
+  }
   for(const leg of pose.legs){limb(leg.hip,leg.knee,.24,pants);limb(leg.knee,leg.ankle,.20,pants);limb(leg.ankle,[leg.ankle[0],leg.ankle[1],leg.ankle[2]+.22],.23,'#5a3d2c')}
   for(const arm of pose.arms){limb(arm.root,arm.elbow,.23,colors[2]);limb(arm.root,arm.elbow,.19,color);limb(arm.elbow,arm.hand,.15,skin);oval(arm.hand,.09,.09,skin);oval(arm.root,.15,.13,colors[0]);oval(arm.elbow,.105,.08,'#d1ac69')}
   limb(pose.hip,pose.shoulder,.61,colors[2]);limb(pose.hip,pose.shoulder,.54,color);oval(pose.hip,.28,.15,color);

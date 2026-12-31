@@ -1,0 +1,27 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const src=fs.readFileSync(__dirname+'/../feedback.js','utf8');
+const make=()=>({value:'',dataset:{},disabled:false,open:false,handlers:{},addEventListener(n,f){this.handlers[n]=f},focus(){this.focused=true},showModal(){this.open=true},close(){this.open=false;this.handlers.close?.()},reportValidity(){return true},setCustomValidity(v){this.validation=v}});
+const ids=['feedbackDialog','feedbackForm','reportProblem','feedbackClose','feedbackMessage','feedbackEmail','feedbackCount','feedbackStatus','feedbackSend','feedbackType'];
+const nodes=Object.fromEntries(ids.map(k=>[k,make()]));
+let sent=[],respond=()=>Promise.resolve({ok:true,status:200,json:async()=>({ok:true})});
+const f=nodes.feedbackForm,m=nodes.feedbackMessage,t=nodes.feedbackType,e=nodes.feedbackEmail,b=nodes.feedbackSend,s=nodes.feedbackStatus,d=nodes.feedbackDialog;
+f.action='https://formspree.io/f/xgakgqdd';f.elements={namedItem:()=>({value:''})};f.reset=()=>{m.value=e.value='';t.value='Bug'};
+const ctx=vm.createContext({document:{getElementById:id=>nodes[id]},fetch:(url,opts)=>{sent.push({url,opts});return respond()},AbortController,setTimeout,clearTimeout});
+vm.runInContext(src,ctx);const run=code=>vm.runInContext(code,ctx);
+const submit=()=>f.handlers.submit({preventDefault(){}});
+(async()=>{
+  assert.equal(run('CrownFeedback.payload({category:"Bug",message:"  "})'),null);
+  assert.equal(run('CrownFeedback.payload({category:"unknown",message:"Bug"})'),null);
+  assert.equal(run('CrownFeedback.payload({category:"Bug",message:"x".repeat(2001)})'),null);
+  assert.equal(run('CrownFeedback.payload({category:"Bug",message:" ab "}).message'),'ab');
+  assert.equal(run('CrownFeedback.payload({category:"Bug",message:"ab"}).email'),undefined);
+  nodes.reportProblem.handlers.click();assert.equal(d.open,true);assert.equal(t.focused,true);
+  t.value='Verbesserung';m.value='  Mehr Welten bitte  ';e.value='test@example.invalid';
+  m.handlers.input();assert.equal(nodes.feedbackCount.textContent,m.value.length+' / 2000');
+  await submit();assert.equal(sent.length,1);const p=JSON.parse(sent[0].opts.body);assert.equal(p.subject,'Crown Run v0.9.4 – Verbesserung');assert.equal(p.message,'Mehr Welten bitte');assert.equal(p.email,'test@example.invalid');assert.equal(p.version,'0.9.4');assert.equal(sent[0].url,f.action);assert.equal(s.dataset.state,'success');assert.equal(m.value,'');
+  m.value='Fehler am Schloss';respond=async()=>({ok:false,status:429});await submit();assert.equal(m.value,'Fehler am Schloss');assert.equal(s.dataset.state,'error');assert.equal(b.disabled,false);
+  respond=async()=>{throw Error('offline')};await submit();assert.equal(m.value,'Fehler am Schloss');assert.equal(s.dataset.state,'error');
+  respond=async()=>({ok:true,status:200,json:async()=>({ok:false})});await submit();assert.equal(m.value,'Fehler am Schloss');
+  let done;respond=()=>new Promise(r=>done=r);const previous=sent.length;const pending=submit();assert.equal(b.disabled,true);await submit();assert.equal(sent.length,previous+1);nodes.feedbackClose.handlers.click();assert.equal(d.open,true);done({ok:true,status:200,json:async()=>({ok:true})});await pending;assert.equal(s.dataset.state,'success');nodes.feedbackClose.handlers.click();assert.equal(d.open,false);assert.equal(nodes.reportProblem.focused,true);
+  console.log('Feedback: payload, validation, modal, success, failure, rate limiting, duplicate guard and retry tests passed (mock network; no email sent).');
+})().catch(err=>{console.error(err);process.exitCode=1});
