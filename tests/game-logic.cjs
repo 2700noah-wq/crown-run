@@ -398,4 +398,23 @@ check('1.2 king previews, skip, guard restoration and effect stages',()=>{
   const p=run('kingFrame(8.5,'+final+')');assert.equal(p.portal>0,!final);assert.equal(p.stagger>0,final);assert.equal(p.escape>0,final);
  }
 });
+check('preview starting area is host-gated, starts with zero points, and preserves normal difficulty',()=>{
+ const preview=run('unlimitedHearts');assert.equal(run('$("previewStartArea").hidden'),!preview);
+ for(let i=0;i<8;i++){
+  run('menu();$("startArea").value="'+i+'";$("start").onclick()');
+  assert.equal(run('stage'),preview?i:0);assert.equal(run('mode'),'run');
+  assert.equal(run('distance'),0);assert.equal(run('local'),0);assert.equal(run('runHearts'),0);
+  assert.equal(run('speed'),preview&&i>0?25:10);assert.equal(run('nextGroup'),40);
+  assert.equal(run('dimensionTime'),0);assert.equal(run('lane'),1);
+  assert.equal(run('$("zone").textContent'),run('zones[stage].name'));
+ }
+ run('start("dimension")');assert.equal(run('stage'),preview?7:0);assert.equal(run('dimensionTime>0'),preview);
+ if(preview){
+  run('dimensionTime=.02;nextGroup=1e6;objects=[];update(.05)');
+  assert.equal(run('stage'),7);assert.equal(run('dimensionTime'),0);
+ }
+ for(const v of ['-1','8','999','fake','1.5','']){run('start('+JSON.stringify(v)+')');assert.equal(run('stage'),0)}
+ run('start("6");startAbilityDemo("book")');assert.equal(run('stage'),0);assert.ok(run('portalDemo'));
+ run('menu();start("4");die();start(runStartArea)');assert.equal(run('stage'),preview?4:0);assert.equal(run('distance'),0);
+});
 console.log(JSON.stringify(tests,null,2));if(tests.some(t=>!t.pass))process.exitCode=1;
