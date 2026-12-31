@@ -421,4 +421,13 @@ check('preview starting area is host-gated, starts with zero points, and preserv
  run('start("6");startAbilityDemo("book")');assert.equal(run('stage'),0);assert.ok(run('portalDemo'));
  run('menu();start("4");die();start(runStartArea)');assert.equal(run('stage'),preview?4:0);assert.equal(run('distance'),0);
 });
+check('1.3 articulated animation uses continuous, bounded joint trajectories',()=>{
+ for(const id of ['prince','princess','witch','court']){
+  const rows=run('Array.from({length:101},(_,i)=>{const s=cinemaRigSpecs["'+id+'"],a=s.idle*(1-cinemaAction({charge:i/100,release:0}));return cinemaRotatePoint(s.tip,s.pivot,a)})');
+  for(let i=1;i<rows.length;i++)assert.ok(Math.hypot(rows[i][0]-rows[i-1][0],rows[i][1]-rows[i-1][1])<.025);
+  assert.ok(Math.hypot(rows[0][0]-rows[100][0],rows[0][1]-rows[100][1])>.20);
+ }
+ for(let i=0;i<100;i++){const steps=run('cinemaStep('+i/60+',1)');assert.ok(steps.every(v=>Number.isFinite(v.x)&&v.lift>=0&&v.lift<=.045));assert.ok(steps.some(v=>v.lift<1e-8));}
+ const h=fs.readFileSync(__dirname+'/../index.html','utf8');assert.ok(h.includes('v1.3</small>')&&h.includes('CROWN RUN <small>1.3</small>'));
+});
 console.log(JSON.stringify(tests,null,2));if(tests.some(t=>!t.pass))process.exitCode=1;

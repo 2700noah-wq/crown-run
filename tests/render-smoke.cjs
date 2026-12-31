@@ -40,6 +40,14 @@ console.log('Real Canvas: ignition, flames, collapse, smoke passed.');
 
 (async()=>{
  for(const id of ['prince','princess','witch','court','dragos'])for(const pose of ['idle','cast']){context.artSprite=await loadImage(root+'/assets/cinematic/'+id+'-'+pose+'.webp');run('cinematicImages['+JSON.stringify(id+'-'+pose)+']=artSprite')}
+ const rigs=createCanvas(250*5,300*3),rg=rigs.getContext('2d');rg.fillStyle='#272b2c';rg.fillRect(0,0,rigs.width,rigs.height);
+ context.rigCanvas=rigs;run('save.equip=[]');
+ for(const [col,id] of ['prince','princess','witch','court','dragos'].entries())for(const [row,charge] of [0,.5,1].entries()){
+  const pic=createCanvas(250,300);context.pic=pic;const result=run('cinematicHero(pic.getContext("2d"),'+JSON.stringify(id)+',1.2,{charge:'+charge+',release:0,walkMotion:0},120,275,100,1.05,0)');
+  assert.ok(result.every(Number.isFinite));assert.ok(pic.toBuffer('image/png').length>4000);rg.drawImage(pic,col*250,row*300);
+ }
+ if(process.env.CROWN_RIG_IMAGE)fs.writeFileSync(process.env.CROWN_RIG_IMAGE,rigs.toBuffer('image/png'));
+ console.log('Real Canvas: 15 articulated hero poses, all 5 fixed skins.');
  const bg=await loadImage(root+'/assets/castle-gate.webp');context.sceneBG=bg;context.guardBG=await loadImage(root+'/assets/castle-guard.webp');run('gateGuardArt=guardBG');
  const frames=[.8,2.4,4.35,4.93,5.75,7.3,8.5],w=480,h=270,contact=createCanvas(w*frames.length,h*2),ct=contact.getContext('2d');
  for(const [row,id] of ['prince','dragos'].entries())for(const [i,t] of frames.entries()){

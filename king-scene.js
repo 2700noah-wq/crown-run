@@ -1,4 +1,4 @@
-/* Crown Run 1.2 — throne hall, same paused cinematic clock as castle gate. */
+/* Crown Run 1.3 — throne hall, same paused cinematic clock as castle gate. */
 const kingLine='Deine Mühen sind belanglos. Meine Zeit ist noch nicht gekommen.';
 const kingIntro=2.8,kingVoiceStart=kingIntro+3.77,kingPortalStart=kingIntro+11.30;
 const kingDuration=17.7, kingReturnDuration=11.4;
@@ -40,20 +40,17 @@ function kingCues(scene,sceneT){
  return ['',''];
 }
 function throneCamera(sceneT,portrait,final){
- const t=sceneT-kingIntro;
- const wide={x:805,y:449,z:1.04},duel={x:779,y:575,z:portrait?1.32:1.42},royal={x:1047,y:422,z:portrait?2.48:2.15},rift={x:548,y:548,z:portrait?1.5:1.37},exit={x:806,y:517,z:1.12};
- const throne={x:1090,y:377,z:portrait?2.45:1.75};
- if(t<0){
-  const q=sceneT<.3?gateEase(sceneT/.3):sceneT<1.38?1:1-gateEase((sceneT-1.38)/(kingIntro-1.38));
-  return {x:gateMix(wide.x,throne.x,q),y:gateMix(wide.y,throne.y,q),z:gateMix(wide.z,throne.z,q)};
+ const t=sceneT-kingIntro,wide={x:805,y:449,z:1.08},duel={x:779,y:575,z:portrait?1.34:1.32},royal={x:1052,y:468,z:portrait?2.15:1.85},rift={x:510,y:548,z:portrait?1.55:1.38},exit={x:806,y:517,z:1.12};
+ const mix=(a,b,q)=>({x:gateMix(a.x,b.x,q),y:gateMix(a.y,b.y,q),z:gateMix(a.z,b.z,q)});
+ const throne={x:1090,y:377,z:portrait?2.14:1.68};
+ if(t<0){const q=gateEase((sceneT-1.20)/1.60);return mix(throne,wide,q);}
+ if(t<3.52)return mix(wide,duel,gateEase(t/1.6));
+ if(final){
+  if(t<5.55)return mix(royal,{...royal,y:510,z:royal.z*1.04},gateEase((t-3.52)/2.03));
+  return mix(duel,exit,gateEase((t-5.55)/3.05));
  }
- const k=final?[[0,wide],[.75,wide],[1.5,duel],[3.17,duel],[3.95,royal],[5.05,royal],[5.85,duel],[8.6,exit]]:
- [[0,wide],[.75,wide],[1.5,duel],[3.18,duel],[3.85,royal],[11.03,royal],[11.95,rift],[13.9,rift],[14.9,rift]];
- for(let i=1;i<k.length;i++)if(t<=k[i][0]){
-  const a=k[i-1],b=k[i],f=gateEase((t-a[0])/(b[0]-a[0]));
-  return {x:gateMix(a[1].x,b[1].x,f),y:gateMix(a[1].y,b[1].y,f),z:gateMix(a[1].z,b[1].z,f)}
- }
- return final?exit:rift;
+ if(t<11.33)return mix(royal,{...royal,z:royal.z*1.065},gateEase((t-3.52)/7.81));
+ return mix(rift,{...rift,x:468,z:rift.z*1.06},gateEase((t-11.33)/3.57));
 }
 function fallbackThrone(c){
  const g=c.createLinearGradient(0,0,0,900);g.addColorStop(0,'#1c2633');g.addColorStop(.55,'#5d4942');g.addColorStop(1,'#42302e');c.fillStyle=g;c.fillRect(0,0,1600,900);
@@ -66,20 +63,17 @@ function paintKing(c,f){
  const h=gateMix(230,315,f.walk),walk=(f.walk>0&&f.walk<1)?Math.sin(f.walk*Math.PI):0;
  cinematicShadow(c,x,y,h*.46,false,1);
  if(f.rise<1&&cinemaReady(kingSitArt)&&cinemaReady(kingRiseArt)&&cinemaReady(kingArt)){
-  const r=f.rise,mid=1-Math.abs(r*2-1),sit=Math.max(0,1-r*2),stand=Math.max(0,r*2-1);
-  // Feet remain planted while the torso leans forward and rises from the seat.
-  const sh=h*.77,rh=h*.88;
-  if(sit>.001)paintCinematicSprite(c,kingSitArt,x,y,sh*kingSitArt.width/kingSitArt.height,sh,t,{alpha:sit,sway:.45});
-  if(mid>.001)paintCinematicSprite(c,kingRiseArt,x,y,rh*kingRiseArt.width/kingRiseArt.height,rh,t,{alpha:mid,sway:.25,lean:-.015});
-  if(stand>.001)paintCinematicSprite(c,kingArt,x,y,h*kingArt.width/kingArt.height,h,t,{alpha:stand,sway:.5});
+  const r=f.rise;
+  if(r<.5)cinemaKingBlend(c,kingSitArt,'sit',kingRiseArt,'rise',gateEase(r*2),x,y,h,t);
+  else cinemaKingBlend(c,kingRiseArt,'rise',kingArt,'stand',gateEase((r-.5)*2),x,y,h,t);
   return;
  }
  if(cinemaReady(kingArt)){
   const guard=cinemaReady(kingShieldArt)?cinemaWeight(f.shield):0,fall=cinemaReady(kingKneelArt)?cinemaWeight(f.stagger):0;
-  if(guard>.001)paintCinematicSprite(c,kingShieldArt,x,y,h*kingShieldArt.width/kingShieldArt.height,h,t,{alpha:guard,light:.5*f.shield,sway:.35,lean:-.015*f.shield});
-  if(fall>.001)paintCinematicSprite(c,kingKneelArt,x+10,y,h*kingKneelArt.width/kingKneelArt.height,h,t,{alpha:fall,light:f.recoil*.50,sway:.35});
-  const alpha=(1-guard)*(1-fall);
-  if(alpha>.001)paintCinematicSprite(c,kingArt,x,y,h*kingArt.width/kingArt.height,h,t,{alpha,sway:1,walk,light:f.recoil*.35,lean:f.recoil*.07+(cinemaReady(kingKneelArt)?0:f.stagger*.36)});
+  if(fall>.001){cinemaKingBlend(c,kingArt,'stand',kingKneelArt,'kneel',fall,x,y,h,t,f.recoil*.04);return;}
+  if(guard>.001){cinemaKingBlend(c,kingArt,'stand',kingShieldArt,'shield',guard,x,y,h,t,-.012*f.shield);return;}
+  const emphasis=gateEase((t-kingVoiceStart)/.4)*(1-gateEase((t-kingVoiceStart-6.5)/.6));
+  paintCinematicSprite(c,kingArt,x,y,h*kingArt.width/kingArt.height,h,t,{sway:.45,walk,light:f.recoil*.20,lean:f.recoil*.035+emphasis*Math.sin(t*1.45)*.012});
  }else{
   c.save();c.translate(x,y);c.rotate(f.stagger*.45+f.recoil*.11);
   const p=gateStandingPose(t,f.shield*.6);
@@ -105,7 +99,7 @@ function throneAttack(c,f,origin,dragon){
  if(t>=2.23&&t<3.36){
   if(dragon){
    const strength=gateEase((t-2.23)/.25)*(1-gateEase((t-3.10)/.26));
-   for(let i=0;i<58;i++){const q=((t-2.23)*1.85+i/58)%1,x=gateMix(ox,tx,q),y=gateMix(oy,ty,q)+Math.sin(i*2.4+t*9)*q*34;gateGlow(c,x,y,10+q*26,i%3?'#ff8b22':'#fff4bd',strength*.66)}
+   for(let i=0;i<42;i++){const q=((t-2.23)*1.85+i/42)%1,x=gateMix(ox,tx,q),y=gateMix(oy,ty,q)+Math.sin(i*2.4+t*9)*q*34;gateGlow(c,x,y,10+q*26,i%3?'#ff8b22':'#fff4bd',strength*Math.sin(Math.PI*q)*.66)}
   }else if(t<3.15){
    const q=gateEase((t-2.23)/.87);
    for(let i=14;i>=0;i--){const a=Math.max(0,q-i*.035),x=gateMix(ox,tx,a),y=gateMix(oy,ty,a)-Math.sin(a*Math.PI)*29;gateGlow(c,x,y,15+25*(1-i/15),'#ff8324',.75*(1-i/16))}
@@ -137,14 +131,14 @@ function drawKingCinematic(c,w,h,t,id,final=false,background=throneBackdrop){
  const f=kingFrame(t,final),cam=throneCamera(t,portrait,final);
  c.save();c.beginPath();c.rect(left,top,fw,fh);c.clip();c.translate(left+fw/2,top+fh/2);c.scale(fit*cam.z,fit*cam.z);
  const mx=viewW/(2*cam.z),my=viewH/(2*cam.z);
- const shake=(f.t>=f.hit&&f.t<f.hit+.4)?Math.sin((f.t-f.hit)*71)*4*(1-(f.t-f.hit)/.4):0;
+ const shake=(f.t>=f.hit&&f.t<f.hit+.4)?Math.sin((f.t-f.hit)*30)*2.2*(1-(f.t-f.hit)/.4)**2:0;
  c.translate(-Math.max(mx,Math.min(1600-mx,cam.x))+shake,-Math.max(my,Math.min(900-my,cam.y))+shake*.4);
  if(background&&background.width&&(background.complete===undefined||background.complete))c.drawImage(background,0,0,1600,900);else fallbackThrone(c);
  cinematicDust(c,t,true,f.recoil);
  paintKing(c,f);paintThronePortal(c,f);
  const entry=1-f.walk;
  const x=gateMix(541,422,f.pull)+f.escape*595-entry*90,ground=gateMix(810,620,f.pull)-f.escape*140+entry*80,scale=(id==='dragos'?142:125)*(1-f.pull*.77-f.escape*.44);
- const stance={charge:f.charge,approach:Math.max(f.escape,entry*.8),dragon:id==='dragos',t,release:gateEase((f.t-2.12)/.3),releaseAge:Math.max(0,f.t-2.23)};
+ const stance={charge:f.charge,approach:Math.max(f.escape,entry*.8),walkMotion:Math.max(Math.sin(Math.PI*f.escape),Math.sin(Math.PI*entry)),dragon:id==='dragos',t,release:gateEase((f.t-2.12)/.3),releaseAge:Math.max(0,f.t-2.23)};
  c.save();c.globalAlpha=1-f.pull*.97;
  cinematicShadow(c,x,ground,scale,id==='dragos');
  const origin=cinematicHero(c,id,t,stance,x,ground,scale,1.05+f.escape*1.3,Math.max(f.charge*.55,f.portal*.35,f.recoil*.5));c.restore();

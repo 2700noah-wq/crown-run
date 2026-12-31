@@ -184,3 +184,8 @@ html:has(#graphicsEditor[open]),body:has(#graphicsEditor[open]){touch-action:aut
 .preview-start-area select{width:100%;min-height:44px;font:inherit;color:#f4eee0;background:#14231c;border:1px solid #9a8b69;border-radius:8px;padding:8px 11px;color-scheme:dark;touch-action:manipulation}
 .preview-start-area select:focus-visible{outline:2px solid #ffe4a0;outline-offset:3px}
 @media(max-width:700px){.preview-start-area{margin-top:10px;padding:9px 12px;max-width:100%;gap:5px}}
+
+/* 1.3: cinema captions and controls stay steady against a moving picture. */
+#gateDialogue:not(.hidden){animation:cinemaCaptionIn .18s ease-out both}
+@keyframes cinemaCaptionIn{from{opacity:0;transform:translate(-50%,5px)}to{opacity:1;transform:translate(-50%,0)}}
+@media(prefers-reduced-motion:reduce){#gateDialogue:not(.hidden){animation:none}}
